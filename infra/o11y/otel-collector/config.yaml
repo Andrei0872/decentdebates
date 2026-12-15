@@ -137,7 +137,8 @@ receivers:
         - job_name: node-exporter
           scrape_interval: 15s
           static_configs:
-            - targets: [node-exporter:9100]
+            # The lab runs node-exporter in the host network namespace.
+            - targets: ["${env:NODE_EXPORTER_TARGET:-node-exporter:9100}"]
         - job_name: cadvisor
           scrape_interval: 15s
           static_configs:
@@ -160,13 +161,15 @@ processors:
         value: ${env:DEPLOYMENT_ENVIRONMENT}
         action: insert
 
+# The defaults are the backends' service names in the same compose project;
+# the lab's backends run on the monitoring VM.
 exporters:
   otlp_http/loki:
-    endpoint: http://loki:3100/otlp
+    endpoint: ${env:LOKI_OTLP_ENDPOINT:-http://loki:3100/otlp}
   otlp_http/prometheus:
-    endpoint: http://prometheus:9090/api/v1/otlp
+    endpoint: ${env:PROMETHEUS_OTLP_ENDPOINT:-http://prometheus:9090/api/v1/otlp}
   otlp_grpc/tempo:
-    endpoint: tempo:4317
+    endpoint: ${env:TEMPO_OTLP_ENDPOINT:-tempo:4317}
     tls:
       insecure: true
 

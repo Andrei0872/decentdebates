@@ -1,0 +1,43 @@
+# Lab overrides for the monitoring VM; `.env` supplies only the secrets.
+# Receives telemetry from the collector on the app VM and k6 remote writes
+# from the Mac.
+
+services:
+
+  prometheus:
+    profiles: !reset []
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+
+  loki:
+    profiles: !reset []
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  # 4317: OTLP from the app VM's collector.
+  tempo:
+    profiles: !reset []
+    restart: unless-stopped
+    ports: !override
+      - "3200:3200"
+      - "4317:4317"
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  grafana:
+    profiles: !reset []
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?}
+    deploy:
+      resources:
+        limits:
+          memory: 384M

@@ -1,0 +1,148 @@
+# Lab overrides for the app VM. Every variable a container gets is declared
+# here or in the fragments; `.env` supplies only the secrets and the image tag.
+
+x-postgres-env: &postgres-env
+  POSTGRES_USER: decentdebates
+  POSTGRES_DB: decentdebates
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+
+x-app-labels: &app-labels
+  deployment.environment: lab
+
+# Memory only: a CPU limit throttles requests, adding latency, while memory
+# is what one runaway container can exhaust for everyone else.
+x-limits: &limits
+  deploy:
+    resources:
+      limits:
+        memory: 128M
+
+services:
+
+  db:
+    restart: unless-stopped
+    env_file: !reset []
+    environment: *postgres-env
+    ports: !reset []
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  # Limits leave headroom above `--maxmemory` for Redis's own overhead and the
+  # copy-on-write pages of AOF rewrites.
+  redis-sessions:
+    restart: unless-stopped
+    ports: !reset []
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  redis-queue:
+    restart: unless-stopped
+    ports: !reset []
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  redis-cache:
+    restart: unless-stopped
+    ports: !reset []
+    deploy:
+      resources:
+        limits:
+          memory: 192M
+
+  migrate:
+    profiles: !reset []
+    build: !reset null
+    image: ghcr.io/andrei0872/decentdebates-migrate:${GIT_SHA:?GIT_SHA is the image tag to deploy}
+    env_file: !reset []
+    environment: *postgres-env
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  # Ports stay published until a reverse proxy fronts the API.
+  api:
+    profiles: !reset []
+    build: !reset null
+    image: ghcr.io/andrei0872/decentdebates-api:${GIT_SHA:?GIT_SHA is the image tag to deploy}
+    restart: unless-stopped
+    labels: *app-labels
+    env_file: !reset []
+    environment:
+      <<: *postgres-env
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=lab
+      COOKIE_SECRET: ${COOKIE_SECRET:?}
+      CLIENT_URL: http://10.10.10.11:3000
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  notification-worker:
+    profiles: !reset []
+    build: !reset null
+    image: ghcr.io/andrei0872/decentdebates-notification-worker:${GIT_SHA:?GIT_SHA is the image tag to deploy}
+    restart: unless-stopped
+    labels: *app-labels
+    env_file: !reset []
+    environment:
+      <<: *postgres-env
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=lab
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+  # The apps run in containers here, so OTLP needn't be published.
+  otel-collector:
+    profiles: !reset []
+    restart: unless-stopped
+    ports: !reset []
+    environment:
+      DEPLOYMENT_ENVIRONMENT: lab
+      LOKI_OTLP_ENDPOINT: http://10.10.10.12:3100/otlp
+      PROMETHEUS_OTLP_ENDPOINT: http://10.10.10.12:9090/api/v1/otlp
+      TEMPO_OTLP_ENDPOINT: 10.10.10.12:4317
+      NODE_EXPORTER_TARGET: host.docker.internal:9100
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    deploy:
+      resources:
+        limits:
+          # Above the memory_limiter's 400 MiB.
+          memory: 512M
+
+  postgres-exporter:
+    <<: *limits
+    profiles: !reset []
+    restart: unless-stopped
+    env_file: !reset []
+    environment: *postgres-env
+
+  redis-exporter:
+    <<: *limits
+    profiles: !reset []
+    restart: unless-stopped
+
+  # In the host network namespace, so its network metrics are the VM's NICs,
+  # not a container's veth. Port 9100 is then a host socket, which the VM's
+  # firewall does filter.
+  node-exporter:
+    <<: *limits
+    profiles: !reset []
+    restart: unless-stopped
+    network_mode: host
+
+  cadvisor:
+    profiles: !reset []
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256M

@@ -1,0 +1,4 @@
+name: decentdebates-monitoring
+
+include:
+  - ../../compose/o11y-backends.yml

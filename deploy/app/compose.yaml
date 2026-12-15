@@ -1,0 +1,6 @@
+name: decentdebates
+
+include:
+  - ../../compose/datastores.yml
+  - ../../compose/app.yml
+  - ../../compose/o11y-agents.yml

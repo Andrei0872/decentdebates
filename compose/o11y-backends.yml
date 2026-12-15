@@ -1,0 +1,76 @@
+# Telemetry storage and UI. Receives from the OTel Collector in
+# o11y-agents.yml, on this host or another one.
+
+x-o11y: &o11y
+  profiles: [o11y]
+
+services:
+
+  prometheus:
+    <<: *o11y
+    image: prom/prometheus:v3.15.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=2GB
+      - --web.enable-otlp-receiver
+      # k6 pushes its results here (`experimental-prometheus-rw` output).
+      - --web.enable-remote-write-receiver
+    volumes:
+      - ../infra/o11y/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    healthcheck:
+      test: "wget -q --spider http://localhost:9090/-/ready"
+      interval: 5s
+      retries: 20
+    ports:
+      - "9090:9090"
+
+  loki:
+    <<: *o11y
+    image: grafana/loki:3.7.8
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ../infra/o11y/loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki_data:/loki
+    ports:
+      - "3100:3100"
+
+  tempo:
+    <<: *o11y
+    image: grafana/tempo:2.10.8
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ../infra/o11y/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo_data:/var/tempo
+    ports:
+      - "3200:3200"
+
+  grafana:
+    <<: *o11y
+    image: grafana/grafana:13.2.3
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ../infra/o11y/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../infra/o11y/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    healthcheck:
+      test: "wget -q --spider http://localhost:3000/api/health"
+      interval: 5s
+      retries: 20
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+    ports:
+      # 3000 is the Next.js client.
+      - "3030:3000"
+
+volumes:
+  prometheus_data:
+  loki_data:
+  tempo_data:
+  grafana_data:

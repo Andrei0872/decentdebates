@@ -1,0 +1,109 @@
+# The containerized backend: migrations, API, notification worker.
+# Depends on datastores.yml and o11y-agents.yml being in the same project.
+
+x-db-env-file: &db-env-file
+  - ../packages/db/.env
+  - path: ../packages/db/.env.local
+    required: false
+
+x-app: &app
+  environment: &app-environment
+    POSTGRES_HOST: db
+    POSTGRES_PORT: "5432"
+    REDIS_SESSIONS_URL: redis://redis-sessions:6379
+    REDIS_QUEUE_URL: redis://redis-queue:6379
+    REDIS_CACHE_URL: redis://redis-cache:6379
+    OTEL_SDK_DISABLED: "false"
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+    OTEL_RESOURCE_ATTRIBUTES: deployment.environment=${DEPLOYMENT_ENVIRONMENT:-prod-local}
+  # Above the apps' shutdown budget (15s close + 5s telemetry flush).
+  stop_grace_period: 25s
+  # The collector's filelog receiver reads these labels from each log line's
+  # `attrs` to set the same resource attributes the OTel SDK puts on metrics
+  # and traces.
+  logging:
+    driver: json-file
+    options:
+      labels: service.name,service.version,deployment.environment
+      max-size: 10m
+      max-file: "3"
+  depends_on:
+    db:
+      condition: service_healthy
+    redis-sessions:
+      condition: service_healthy
+    redis-queue:
+      condition: service_healthy
+    redis-cache:
+      condition: service_healthy
+    otel-collector:
+      condition: service_started
+      required: false
+    migrate:
+      condition: service_completed_successfully
+
+x-app-labels: &app-labels
+  service.version: ${GIT_SHA:-unknown}
+  deployment.environment: ${DEPLOYMENT_ENVIRONMENT:-prod-local}
+
+services:
+
+  # Runs pending migrations once per `up`, then exits; the app services wait
+  # for it to succeed.
+  migrate:
+    profiles: [app]
+    build:
+      context: ..
+      dockerfile: packages/db/Dockerfile
+    image: decentdebates-migrate:local
+    env_file: *db-env-file
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    profiles: [app]
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}
+    image: decentdebates-api:local
+    labels:
+      <<: *app-labels
+      service.name: api
+    env_file:
+      - ../packages/db/.env
+      - path: ../packages/db/.env.local
+        required: false
+      - ../apps/api/.env
+      - path: ../apps/api/.env.local
+        required: false
+    environment:
+      <<: *app-environment
+      # Served over plain HTTP, where express-session silently refuses to set
+      # a `Secure` cookie.
+      SESSION_COOKIE_SECURE: "false"
+    ports:
+      - "3001:3001" # HTTP
+      - "3002:3002" # WebSocket (ReviewGateway)
+
+  notification-worker:
+    <<: *app
+    profiles: [app]
+    build:
+      context: ..
+      dockerfile: apps/notification-worker/Dockerfile
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}
+    image: decentdebates-notification-worker:local
+    labels:
+      <<: *app-labels
+      service.name: notification-worker
+    env_file: *db-env-file

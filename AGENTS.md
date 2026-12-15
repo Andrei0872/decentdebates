@@ -15,6 +15,8 @@ Monorepo with `pnpm` workspaces and Turborepo.
 - `packages/telemetry` — OpenTelemetry SDK setup (`initTelemetry`, loaded via each app's `src/instrumentation.ts`), BullMQ telemetry and queue-depth metrics
 - `packages/eslint-config` — Shared ESLint config
 - `load-tests` — k6 scripts (run with `pnpm run k6`)
+- `compose` — Compose fragments (datastores, app, o11y agents, o11y backends); `docker-compose.yml` includes all of them
+- `deploy` — Per-host Compose projects for the lab VMs (`app`, `monitoring`), built from the fragments plus production overrides
 
 ## Boundaries
 

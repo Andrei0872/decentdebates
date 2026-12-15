@@ -1,0 +1,97 @@
+# Telemetry collection that must run on the host it observes: the OTel
+# Collector and the exporters it scrapes. Depends on datastores.yml.
+
+x-db-env-file: &db-env-file
+  - ../packages/db/.env
+  - path: ../packages/db/.env.local
+    required: false
+
+x-o11y: &o11y
+  profiles: [o11y]
+
+services:
+
+  # No `depends_on` on the backends: they may run on another host, and the
+  # exporters retry until they are reachable.
+  otel-collector:
+    <<: *o11y
+    image: otel/opentelemetry-collector-contrib:0.162.0
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    user: "0"
+    environment:
+      DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-prod-local}
+    volumes:
+      - ../infra/o11y/otel-collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
+      # On Docker Desktop this resolves inside its Linux VM, not on the macOS host.
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - otel_collector_storage:/var/lib/otelcol/file_storage
+    ports:
+      # For apps run on the host (`start:prod:local` with OTEL_SDK_DISABLED=false).
+      - "4317:4317" # OTLP gRPC
+      - "4318:4318" # OTLP HTTP
+
+  postgres-exporter:
+    <<: *o11y
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.20.1
+    env_file: *db-env-file
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        DATA_SOURCE_URI="db:5432/$${POSTGRES_DB}?sslmode=disable"
+        DATA_SOURCE_USER="$${POSTGRES_USER}"
+        DATA_SOURCE_PASS="$${POSTGRES_PASSWORD}"
+        exec /bin/postgres_exporter
+    depends_on:
+      db:
+        condition: service_healthy
+
+  redis-exporter:
+    <<: *o11y
+    image: oliver006/redis_exporter:v1.93.0
+    # Targets come from the collector's scrape config (`/scrape?target=`).
+    depends_on:
+      redis-sessions:
+        condition: service_healthy
+      redis-queue:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+
+  # On Docker Desktop, node-exporter and cadvisor see its Linux VM, not the
+  # macOS host.
+  node-exporter:
+    <<: *o11y
+    image: quay.io/prometheus/node-exporter:v1.12.1
+    command:
+      - --path.rootfs=/host
+    pid: host
+    volumes:
+      - /:/host:ro
+
+  cadvisor:
+    <<: *o11y
+    image: ghcr.io/google/cadvisor:v0.60.6
+    command:
+      - --docker_only=true
+      # The default (1s) is far finer than the 15s scrape.
+      - --housekeeping_interval=15s
+      # Per-CPU, scheduler, TCP/UDP and similar series multiply cardinality
+      # and aren't on any dashboard.
+      - --disable_metrics=percpu,sched,tcp,udp,process,hugetlb,referenced_memory,cpu_topology,resctrl,advtcp,memory_numa
+      # Keeps only the compose labels instead of one series label per
+      # container label.
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service
+    privileged: true
+    devices:
+      - /dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /run:/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+
+volumes:
+  otel_collector_storage:
