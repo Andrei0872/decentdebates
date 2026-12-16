@@ -3,10 +3,19 @@ name: CI
 on:
   pull_request:
     branches: [main]
+  # Builds and pushes the images, after the same checks a pull request gets.
+  push:
+    branches: [main]
 
+# Pull requests share a group per PR, so a new push cancels the old run. Each
+# push to `main` gets its own group: a shared one would cancel pending runs,
+# leaving those commits without images.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 env:
   NODE_VERSION: '24'
@@ -15,7 +24,7 @@ env:
 jobs:
   checks-and-unit:
     name: Checks + Unit Tests
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +42,7 @@ jobs:
 
   test-api-integration:
     name: Test / API (Integration)
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     services:
       postgres:
@@ -93,7 +102,7 @@ jobs:
   build:
     name: Build
     needs: [checks-and-unit, test-api-integration]
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -108,3 +117,49 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build
         run: pnpm build
+
+  images:
+    name: Images / ${{ matrix.image }}
+    if: github.event_name == 'push'
+    needs: [build]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - image: migrate
+            dockerfile: packages/db/Dockerfile
+          - image: api
+            dockerfile: apps/api/Dockerfile
+          - image: notification-worker
+            dockerfile: apps/notification-worker/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Only the short commit SHA as the tag: deploys name an immutable tag,
+      # never `latest`. Also sets the OCI labels (revision, source, created).
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          # Lowercase, as registries require; the deploy pulls this name.
+          images: ghcr.io/andrei0872/decentdebates-${{ matrix.image }}
+          tags: type=sha,prefix=
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: GIT_SHA=${{ steps.meta.outputs.version }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
