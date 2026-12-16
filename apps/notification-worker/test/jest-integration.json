@@ -9,6 +9,9 @@
   "transform": {
     "^.+\\.ts$": "ts-jest"
   },
+  "setupFiles": [
+    "<rootDir>/integration-env.ts"
+  ],
   "transformIgnorePatterns": [
     "/node_modules/",
     "/packages/db/dist/"
