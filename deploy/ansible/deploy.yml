@@ -1,0 +1,15 @@
+- name: Deploy the monitoring stack
+  hosts: monitoring
+  roles:
+    - compose_project
+
+- name: Deploy the app
+  hosts: app
+  pre_tasks:
+    - name: Require the image tag
+      ansible.builtin.assert:
+        that: git_sha | default('') | length > 0
+        fail_msg: "Pass the image tag to deploy: -e git_sha=<tag>"
+        quiet: true
+  roles:
+    - compose_project

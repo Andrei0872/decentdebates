@@ -1,0 +1,9 @@
+compose_project_name: app
+compose_project_configs:
+  - path: otel-collector
+    services: [otel-collector]
+compose_project_env:
+  GIT_SHA: "{{ git_sha }}"
+  POSTGRES_PASSWORD: "{{ vault_postgres_password }}"
+  COOKIE_SECRET: "{{ vault_cookie_secret }}"
+compose_project_ready_url: "http://{{ ansible_host }}:3001/api/ready"

@@ -1,0 +1,12 @@
+all:
+  vars:
+    ansible_user: ops
+  children:
+    app:
+      hosts:
+        lab-app:
+          ansible_host: 10.10.10.11
+    monitoring:
+      hosts:
+        lab-monitoring:
+          ansible_host: 10.10.10.12

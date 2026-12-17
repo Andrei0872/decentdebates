@@ -1,0 +1,6 @@
+compose_project_dir: "{{ deploy_root }}/deploy/{{ compose_project_name }}"
+compose_project_configs: []
+compose_project_env: {}
+compose_project_ready_url: ""
+compose_project_ready_retries: 30
+compose_project_ready_delay: 5

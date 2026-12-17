@@ -1,0 +1,13 @@
+# Compose recreates a container when its definition changes, not when a file
+# it bind-mounts does.
+- name: Restart services with changed config
+  community.docker.docker_compose_v2:
+    project_src: "{{ compose_project_dir }}"
+    state: restarted
+    services: "{{ compose_project_restart }}"
+  vars:
+    compose_project_restart: >-
+      {{ compose_project_config_sync.results | selectattr('changed')
+         | map(attribute='item.services') | flatten | unique }}
+  # An empty `services` would restart the whole project.
+  when: compose_project_restart | length > 0

@@ -1,0 +1,2 @@
+repo_root: "{{ playbook_dir }}/../.."
+deploy_root: /home/ops/decentdebates

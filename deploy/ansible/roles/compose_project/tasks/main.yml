@@ -1,0 +1,49 @@
+- name: Create the project directories
+  ansible.builtin.file:
+    path: "{{ deploy_root }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ ['compose', 'deploy/' ~ compose_project_name] + compose_project_configs | map(attribute='path') | map('regex_replace', '^', 'infra/o11y/') | list }}"
+
+- name: Sync the Compose files
+  ansible.posix.synchronize:
+    src: "{{ repo_root }}/{{ item }}/"
+    dest: "{{ deploy_root }}/{{ item }}/"
+    delete: true
+    # Writing .env changes the directory's mtime, which rsync would otherwise
+    # reset (and report as a change) on every run.
+    rsync_opts: ["--exclude=.env", "--omit-dir-times"]
+  loop: [compose, "deploy/{{ compose_project_name }}"]
+
+- name: Sync the service configs
+  ansible.posix.synchronize:
+    src: "{{ repo_root }}/infra/o11y/{{ item.path }}/"
+    dest: "{{ deploy_root }}/infra/o11y/{{ item.path }}/"
+    delete: true
+  loop: "{{ compose_project_configs }}"
+  register: compose_project_config_sync
+  notify: Restart services with changed config
+
+- name: Write .env
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ compose_project_dir }}/.env"
+    mode: "0600"
+  no_log: true
+  diff: false
+
+- name: Pull and start the project
+  community.docker.docker_compose_v2:
+    project_src: "{{ compose_project_dir }}"
+    pull: always
+    remove_orphans: true
+
+- name: Wait until ready
+  ansible.builtin.uri:
+    url: "{{ compose_project_ready_url }}"
+  register: compose_project_ready
+  until: compose_project_ready.status == 200
+  retries: "{{ compose_project_ready_retries }}"
+  delay: "{{ compose_project_ready_delay }}"
+  delegate_to: localhost
+  when: compose_project_ready_url | length > 0 and not ansible_check_mode

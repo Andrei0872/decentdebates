@@ -24,9 +24,34 @@ Config is committed: every variable a container gets is declared in the fragment
 | `app` | `GIT_SHA` (the image tag being deployed), `POSTGRES_PASSWORD`, `COOKIE_SECRET` |
 | `monitoring` | `GRAFANA_ADMIN_PASSWORD` |
 
-## Commands
+## Deploy from the Mac
 
-From `deploy/<host>/` on the VM, with `.env` in place:
+`deploy/ansible/` deploys both hosts, `monitoring` first. For each host it syncs `compose/`, `deploy/<host>/` and the host's configs under `infra/o11y/`, writes `.env` from ansible-vault, pulls the images and runs `docker compose up -d`, then restarts the services whose config files changed, and waits until the host is ready: `/api/ready` on `app`, Grafana's `/api/health` on `monitoring`. It doesn't roll back: to roll back, deploy the previous tag (see [`../docs/drills/rollbacks.md`](../docs/drills/rollbacks.md) for what that does and doesn't restore).
+
+```bash
+pnpm run lab:deploy -e git_sha=<tag>
+pnpm run lab:deploy -e git_sha=<tag> --check --diff    # dry run
+pnpm run lab:deploy --limit monitoring                 # monitoring only, no tag needed
+```
+
+The sync deletes files on the VM that aren't in the repository, except `.env`.
+
+One-time setup on the Mac:
+
+```bash
+# The vault password, read by deploy/ansible/vault-keychain.sh
+security add-generic-password -a "$USER" -s decentdebates-ansible-vault -w
+
+cd deploy/ansible
+ansible-vault create group_vars/app/vault.yml         # vault_postgres_password, vault_cookie_secret
+ansible-vault create group_vars/monitoring/vault.yml  # vault_grafana_admin_password
+```
+
+Once a host is running, the vault must hold the values in its current `.env`: Postgres reads `POSTGRES_PASSWORD` only when it creates its volume, and a new `COOKIE_SECRET` signs every user out.
+
+## Commands on a VM
+
+By hand, from `deploy/<host>/` on the VM, with `.env` in place:
 
 ```bash
 docker compose pull
@@ -35,3 +60,16 @@ docker compose config  # the resolved configuration
 ```
 
 Rollback: set `GIT_SHA` to the previous tag and run the same commands.
+
+## Images built from the Mac
+
+CI pushes an image set for every commit on `main`, tagged with its short SHA. To try a change on the lab without waiting for CI, `pnpm run lab:push` builds the images on a remote amd64 builder and pushes them tagged `local-<sha>` (`-dirty` with uncommitted changes to tracked files). Deploy one with `pnpm run lab:deploy -e git_sha=<that tag>`. `local-*` tags are for iterating, not releases.
+
+The builder runs on `monitoring`: the lab host has no Docker, and builds on `app` would skew its load tests. The Mac is arm64, so a local amd64 build would be emulated and slow. One-time setup on the Mac:
+
+```bash
+docker buildx create --name lab --driver docker-container ssh://ops@10.10.10.12
+echo <token> | docker login ghcr.io -u <github user> --password-stdin   # token with write:packages
+```
+
+`LAB_BUILDER` selects another builder.

@@ -1,0 +1,16 @@
+compose_project_name: monitoring
+compose_project_configs:
+  - path: prometheus
+    services: [prometheus]
+  - path: loki
+    services: [loki]
+  - path: tempo
+    services: [tempo]
+  - path: grafana/provisioning
+    services: [grafana]
+  # Grafana's file provider rereads dashboards on its own.
+  - path: grafana/dashboards
+    services: []
+compose_project_env:
+  GRAFANA_ADMIN_PASSWORD: "{{ vault_grafana_admin_password }}"
+compose_project_ready_url: "http://{{ ansible_host }}:3030/api/health"

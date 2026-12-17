@@ -29,7 +29,8 @@
     "start:prod:local:client": "turbo run start:prod --filter client",
     "start:prod:containers": "bash ./scripts/start-prod-containers.sh",
     "k6": "bash ./scripts/k6-run.sh",
-    "lab:push": "bash ./scripts/lab-push.sh"
+    "lab:push": "bash ./scripts/lab-push.sh",
+    "lab:deploy": "cd deploy/ansible && ansible-playbook deploy.yml"
   },
   "devDependencies": {
     "turbo": "2.9.6"
