@@ -1,2 +1,4 @@
 repo_root: "{{ playbook_dir }}/../.."
 deploy_root: /home/ops/decentdebates
+deploy_environment: lab
+seed_allowed: true

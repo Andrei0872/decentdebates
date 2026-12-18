@@ -36,6 +36,8 @@ pnpm run lab:deploy --limit monitoring                 # monitoring only, no tag
 
 The sync deletes files on the VM that aren't in the repository, except `.env`.
 
+`pnpm run lab:seed` empties the database's tables and loads the load-test data (`packages/db/data/seeds-load`), in a one-off container from the deployed `migrate` image. It refuses to run unless the inventory sets `seed_allowed: true`, as it does for the lab (`group_vars/all/main.yml`).
+
 One-time setup on the Mac:
 
 ```bash

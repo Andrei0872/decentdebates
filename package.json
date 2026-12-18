@@ -30,7 +30,8 @@
     "start:prod:containers": "bash ./scripts/start-prod-containers.sh",
     "k6": "bash ./scripts/k6-run.sh",
     "lab:push": "bash ./scripts/lab-push.sh",
-    "lab:deploy": "cd deploy/ansible && ansible-playbook deploy.yml"
+    "lab:deploy": "cd deploy/ansible && ansible-playbook deploy.yml",
+    "lab:seed": "cd deploy/ansible && ansible-playbook seed.yml"
   },
   "devDependencies": {
     "turbo": "2.9.6"

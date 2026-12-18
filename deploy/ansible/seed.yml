@@ -1,0 +1,20 @@
+# Usage, from the repo root: pnpm run lab:seed
+# Empties the tables, then loads the load-test data (packages/db/data/seeds-load).
+
+- name: Seed the database with load-test data
+  hosts: app
+  pre_tasks:
+    - name: Refuse outside environments that allow seeding
+      ansible.builtin.assert:
+        that: seed_allowed | default(false)
+        fail_msg: "Seeding is disabled in {{ deploy_environment | default('this environment') }}."
+        quiet: true
+  tasks:
+    - name: Run the load seeds
+      community.docker.docker_compose_v2_run:
+        project_src: "{{ deploy_root }}/deploy/{{ compose_project_name }}"
+        service: migrate
+        argv: [node, node_modules/knex/bin/cli.js, --knexfile, dist/knexfile.load.js, seed:run]
+        cleanup: true
+        tty: false
+        interactive: false
