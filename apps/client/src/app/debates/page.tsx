@@ -1,14 +1,14 @@
 import { cookies } from "next/headers";
 import { DebatesClient } from "./DebatesClient";
 import { Debate } from "@/store/slices/debates.slice";
-import { env } from "@/env";
+import { serverEnv } from "@/env.server";
 
 export default async function DebatesPage() {
   const cookieStore = await cookies();
   let debates: Debate[] = [];
 
   try {
-    const res = await fetch(`${env.NEXT_PUBLIC_API_SERVER_URL}/debates`, {
+    const res = await fetch(`${serverEnv.API_INTERNAL_URL}/debates`, {
       headers: { cookie: cookieStore.toString() },
       cache: "no-store",
     });

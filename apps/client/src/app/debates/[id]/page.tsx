@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { DebatePageClient } from "./DebatePageClient";
 import { CurrentDebate } from "@/store/slices/debates.slice";
 import { getDebateDTO } from "@/dtos/debate/get-debate.dto";
-import { env } from "@/env";
+import { serverEnv } from "@/env.server";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -20,7 +20,7 @@ export default async function DebatePage({ params }: Props) {
   let debateInfo: CurrentDebate | null = null;
 
   try {
-    const res = await fetch(`${env.NEXT_PUBLIC_API_SERVER_URL}/debates/${id}`, {
+    const res = await fetch(`${serverEnv.API_INTERNAL_URL}/debates/${id}`, {
       headers: { cookie: cookieStore.toString() },
       cache: "no-store",
     });

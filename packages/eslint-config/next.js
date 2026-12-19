@@ -18,6 +18,8 @@ export default [
   },
   ...restrictProcessEnv([
     "src/env.ts",
+    "src/env.server.ts",
+    "src/instrumentation.ts",
     "playwright.config.ts",
     "next.config.*",
     "tests/**",

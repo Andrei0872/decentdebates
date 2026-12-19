@@ -6,12 +6,13 @@ This package contains the Next.js client for Decent Debates.
 
 | File | Tracked | Purpose |
 |------|---------|---------|
-| `.env.development` | yes | API and WebSocket URLs (`NEXT_PUBLIC_*`) for `next dev` |
-| `.env.production` | yes | The same for `next build`; the prod-local URLs until there is a deployment |
+| `.env.development` | yes | API and WebSocket URLs for `next dev` |
+| `.env.production` | yes | The same for host production builds (`start:prod:local*`): the prod-local URLs. The Docker image gets them from Compose instead |
 | `.env.test` | yes | E2E credentials (seed accounts) and the API URL, loaded by `playwright.config.ts` |
 | `.env*.local` | no | Personal overrides |
 
-`src/env.ts` validates the `NEXT_PUBLIC_*` variables; `next.config.ts` imports it, so an invalid value fails the build. `NEXT_PUBLIC_*` values are inlined at build time, so changing one needs a rebuild.
+- `NEXT_PUBLIC_API_SERVER_URL`, `NEXT_PUBLIC_WEBSOCKET_SERVER_URL`: what the browser calls. Inlined at build time, so changing one needs a rebuild, and each environment gets its own image (build args in `compose/app.yml`, CI and `scripts/lab-push.sh`). `src/env.ts` validates them; `next.config.ts` imports it, so an invalid value fails the build.
+- `API_INTERNAL_URL`: what server components call, from wherever the Next.js server runs (`http://api:3001/api` inside Compose). Read at runtime; `src/env.server.ts` validates it when the server starts (`src/instrumentation.ts`), and the server exits if it's invalid.
 
 ## Development
 

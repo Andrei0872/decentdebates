@@ -15,7 +15,9 @@ export default defineConfig({
   webServer: {
     command: 'corepack pnpm -C ../.. run start:prod:local:client',
     url: 'http://localhost:3000',
-    reuseExistingServer: false,
+    // Locally, runs against the containerized client when
+    // `start:prod:containers` already serves :3000.
+    reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },
   projects: [
