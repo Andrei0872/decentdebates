@@ -99,6 +99,17 @@ services:
         limits:
           memory: 384M
 
+  client:
+    profiles: !reset []
+    build: !reset null
+    image: ghcr.io/andrei0872/decentdebates-client:${GIT_SHA:?GIT_SHA is the image tag to deploy}-lab
+    restart: unless-stopped
+    labels: *app-labels
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
   # The apps run in containers here, so OTLP needn't be published.
   otel-collector:
     profiles: !reset []

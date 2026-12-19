@@ -31,18 +31,29 @@ IMAGES=(
   "notification-worker:apps/notification-worker/Dockerfile"
 )
 
-for entry in "${IMAGES[@]}"; do
-  name="${entry%%:*}"
-  dockerfile="${entry#*:}"
-  echo "Building $name:$TAG on $BUILDER"
+build() {
+  local name="$1" dockerfile="$2" tag="$3"
+  shift 3
+  echo "Building $name:$tag on $BUILDER"
   docker buildx build \
     --builder "$BUILDER" \
     --platform linux/amd64 \
     --file "$dockerfile" \
     --build-arg "GIT_SHA=$TAG" \
-    --tag "$REGISTRY/decentdebates-$name:$TAG" \
+    --tag "$REGISTRY/decentdebates-$name:$tag" \
+    "$@" \
     --push \
     .
+}
+
+for entry in "${IMAGES[@]}"; do
+  build "${entry%%:*}" "${entry#*:}" "$TAG"
 done
+
+# The browser's API URLs are baked in, so the client is built per environment.
+# Same values as the `images` job in .github/workflows/ci.yml.
+build client apps/client/Dockerfile "$TAG-lab" \
+  --build-arg NEXT_PUBLIC_API_SERVER_URL=http://10.10.10.11:3001/api \
+  --build-arg NEXT_PUBLIC_WEBSOCKET_SERVER_URL=ws://10.10.10.11:3002
 
 echo "Pushed $TAG. Deploy it with GIT_SHA=$TAG in deploy/app/.env."

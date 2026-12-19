@@ -63,7 +63,7 @@ pnpm run start:prod:local         # api, notification-worker and client
 pnpm run start:prod:local:api     # api and notification-worker only
 pnpm run start:prod:local:client  # client only
 
-# api and notification-worker built as Docker images and run in containers
+# api, notification-worker and client built as Docker images and run in containers
 # (compose profile `app`), plus the o11y stack, in the prod-local compose project
 pnpm run start:prod:containers
 
@@ -81,7 +81,7 @@ pnpm run docker:test:up
 pnpm run docker:test:down
 ```
 
-Dockerfiles: `apps/api/Dockerfile`, `apps/notification-worker/Dockerfile` (build context: repo root).
+Dockerfiles: `apps/api/Dockerfile`, `apps/notification-worker/Dockerfile`, `apps/client/Dockerfile`, `packages/db/Dockerfile` (build context: repo root).
 
 ### Running tests
 
@@ -117,7 +117,7 @@ Unit spec files: `*.spec.ts` (under `src/`). Integration spec files: `*.int-spec
 
 ## Environment files
 
-Each package loads its own env files (dotenv-flow) and validates them with Zod, once, at import time in its config module: `packages/db/src/config.ts` (`dbConfig`), `apps/api/src/config.ts`, `apps/notification-worker/src/config.ts`. The client validates `NEXT_PUBLIC_*` in `apps/client/src/env.ts` (`@t3-oss/env-nextjs`), also at build time via `next.config.ts`. Read config from these modules; ESLint (`no-restricted-properties`) rejects `process.env` elsewhere in the apps and `packages/db`.
+Each package loads its own env files (dotenv-flow) and validates them with Zod, once, at import time in its config module: `packages/db/src/config.ts` (`dbConfig`), `apps/api/src/config.ts`, `apps/notification-worker/src/config.ts`. The client (`@t3-oss/env-nextjs`) validates `NEXT_PUBLIC_*` in `apps/client/src/env.ts` at build time via `next.config.ts` (they are inlined into the bundle), and the server-only `API_INTERNAL_URL` in `src/env.server.ts` when the server starts (`src/instrumentation.ts`). Read config from these modules; ESLint (`no-restricted-properties`) rejects `process.env` elsewhere in the apps and `packages/db`.
 
 Precedence, highest first: real env vars, `.env.{NODE_ENV}.local`, `.env.{NODE_ENV}`, `.env.local`, `.env`. `NODE_ENV` defaults to `development`; in `test`, `.env.local` is skipped.
 
@@ -128,7 +128,7 @@ Precedence, highest first: real env vars, `.env.{NODE_ENV}.local`, `.env.{NODE_E
 | `apps/api/.env` | yes | Client URL, Redis URLs; optional tunables documented as comments |
 | `apps/api/.env.test` | yes | Test compose project Redis URLs, placeholder `COOKIE_SECRET` |
 | `apps/notification-worker/.env`, `.env.test` | yes | Redis queue URL |
-| `apps/client/.env.development`, `.env.production` | yes | `NEXT_PUBLIC_*` API/WebSocket URLs, baked in at build time; `.env.production` holds the prod-local URLs until there is a deployment |
+| `apps/client/.env.development`, `.env.production` | yes | `NEXT_PUBLIC_*` API/WebSocket URLs (inlined at build time) and `API_INTERNAL_URL` (server components, read at runtime) for `next dev` and host builds; the client image gets them from Compose (build args and runtime env) |
 | `apps/client/.env.test` | yes | E2E credentials (seed accounts) and the API URL Playwright calls |
 | `apps/api/.env.local` | no | `COOKIE_SECRET` (required for dev and prod-local: `openssl rand -base64 32`) |
 | other `.env*.local` | no | Personal overrides; docker compose also reads `packages/db/.env.local` and `apps/api/.env.local` |
@@ -166,6 +166,7 @@ Besides shipping the product, this project is a vehicle for learning product and
 - No redundant comments. Default to none; add one only when the why isn't evident from the code: a constraint, an ordering requirement, a trade-off, a workaround.
   - Don't restate what a name or signature already says (e.g. `/** Whether X is enabled. */` above `isXEnabled()`).
   - Don't describe what the code does, narrate framework behavior, or list downstream effects; state only the non-obvious reason, as briefly as possible.
+  - Don't justify a line by explaining what would happen without it or what a library already did (e.g. `// X has already logged the error. Y would keep serving; exiting makes it fail visibly instead.` above `process.exit(1)`). Such explanations belong in the conversation or the commit message, not the code.
 - Run and verify through the scripts in `package.json` / `turbo.json`; don't invoke `node dist/...` or tool binaries directly. If a workflow has no script, say so and propose one.
 - Don't write to the dev database (registering users, creating debates) to verify behavior without asking first.
 
