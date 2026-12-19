@@ -1,16 +1,10 @@
 import type { Knex } from "knex";
 import * as bcrypt from "bcrypt";
 import { longText, notificationText } from "../fixtures";
+import { truncateAppTables } from "../truncate";
 
 export async function seed(knex: Knex): Promise<void> {
-  await knex("ticket").del();
-  await knex("debate").del();
-  await knex("assoc_debate_tag").del();
-  await knex("user").del();
-  await knex("debate_tag").del();
-  await knex("argument").del();
-  await knex("ticket_comment").del();
-  await knex("notification").del();
+  await truncateAppTables(knex);
 
   const [user, ...moderators] = await knex("user").insert(
     [

@@ -1,6 +1,7 @@
 import type { Knex } from "knex";
 import * as bcrypt from "bcrypt";
 import { longText, notificationText } from "../fixtures";
+import { truncateAppTables } from "../truncate";
 
 // Every load-test account (`load-mod-01`, `load-user-00001`, …) shares it.
 export const LOAD_TEST_PASSWORD = "load-test-pass";
@@ -40,12 +41,7 @@ export async function seed(knex: Knex): Promise<void> {
   const passwordHash = await bcrypt.hash(LOAD_TEST_PASSWORD, 10);
 
   await knex.transaction(async (trx) => {
-    await trx.raw(`
-      truncate table ticket_comment, argument, assoc_debate_tag, debate_tag,
-        assoc_ticket_tag, ticket_tag, user_debate_subscription, debate, ticket,
-        suggestion, notification, "user"
-      restart identity cascade
-    `);
+    await truncateAppTables(trx);
 
     await trx.raw(
       `
