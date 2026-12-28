@@ -1,0 +1,12 @@
+{
+	local_certs
+}
+
+app.decentdebates.internal {
+	reverse_proxy client:3000
+}
+
+api.decentdebates.internal {
+	reverse_proxy /socket.io/* api:3002
+	reverse_proxy api:3001
+}

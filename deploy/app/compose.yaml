@@ -4,3 +4,24 @@ include:
   - ../../compose/datastores.yml
   - ../../compose/app.yml
   - ../../compose/o11y-agents.yml
+
+services:
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ../../infra/caddy:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+volumes:
+  caddy_data:
+  caddy_config:

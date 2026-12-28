@@ -1,9 +1,15 @@
 compose_project_name: app
 compose_project_configs:
-  - path: otel-collector
+  - path: o11y/otel-collector
     services: [otel-collector]
+  - path: caddy
+    services: [caddy]
 compose_project_env:
   GIT_SHA: "{{ git_sha }}"
   POSTGRES_PASSWORD: "{{ vault_postgres_password }}"
   COOKIE_SECRET: "{{ vault_cookie_secret }}"
-compose_project_ready_url: "http://{{ ansible_host }}:3001/api/ready"
+compose_project_ready_url: "https://api.decentdebates.internal/api/ready"
+compose_project_ca_cert:
+  service: caddy
+  path: /data/caddy/pki/authorities/local/root.crt
+  dest: "{{ playbook_dir }}/lab-caddy-root.crt"

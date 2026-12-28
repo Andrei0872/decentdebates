@@ -1,15 +1,15 @@
 compose_project_name: monitoring
 compose_project_configs:
-  - path: prometheus
+  - path: o11y/prometheus
     services: [prometheus]
-  - path: loki
+  - path: o11y/loki
     services: [loki]
-  - path: tempo
+  - path: o11y/tempo
     services: [tempo]
-  - path: grafana/provisioning
+  - path: o11y/grafana/provisioning
     services: [grafana]
   # Grafana's file provider rereads dashboards on its own.
-  - path: grafana/dashboards
+  - path: o11y/grafana/dashboards
     services: []
 compose_project_env:
   GRAFANA_ADMIN_PASSWORD: "{{ vault_grafana_admin_password }}"

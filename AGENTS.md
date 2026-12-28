@@ -163,10 +163,7 @@ Besides shipping the product, this project is a vehicle for learning product and
   - When the standard approach is unclear, or several approaches are reasonable, don't pick one: ask first, presenting each option with its trade-offs (ups and downs).
 - When a prompt contains questions, answer them first, before implementing anything, unless the prompt explicitly says to implement right away.
 - In explanations, use common software engineering terminology where it fits (e.g. stopgap, module preloading, red herring, decorator, backpressure) and briefly gloss terms on first use.
-- No redundant comments. Default to none; add one only when the why isn't evident from the code: a constraint, an ordering requirement, a trade-off, a workaround.
-  - Don't restate what a name or signature already says (e.g. `/** Whether X is enabled. */` above `isXEnabled()`).
-  - Don't describe what the code does, narrate framework behavior, or list downstream effects; state only the non-obvious reason, as briefly as possible.
-  - Don't justify a line by explaining what would happen without it or what a library already did (e.g. `// X has already logged the error. Y would keep serving; exiting makes it fail visibly instead.` above `process.exit(1)`). Such explanations belong in the conversation or the commit message, not the code.
+- Don't write comments in code, config files or scripts. Explanations go in the conversation, the commit message or the docs.
 - Run and verify through the scripts in `package.json` / `turbo.json`; don't invoke `node dist/...` or tool binaries directly. If a workflow has no script, say so and propose one.
 - Don't write to the dev database (registering users, creating debates) to verify behavior without asking first.
 

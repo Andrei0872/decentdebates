@@ -3,7 +3,7 @@
     path: "{{ deploy_root }}/{{ item }}"
     state: directory
     mode: "0755"
-  loop: "{{ ['compose', 'deploy/' ~ compose_project_name] + compose_project_configs | map(attribute='path') | map('regex_replace', '^', 'infra/o11y/') | list }}"
+  loop: "{{ ['compose', 'deploy/' ~ compose_project_name] + compose_project_configs | map(attribute='path') | map('regex_replace', '^', 'infra/') | list }}"
 
 - name: Sync the Compose files
   ansible.posix.synchronize:
@@ -17,8 +17,8 @@
 
 - name: Sync the service configs
   ansible.posix.synchronize:
-    src: "{{ repo_root }}/infra/o11y/{{ item.path }}/"
-    dest: "{{ deploy_root }}/infra/o11y/{{ item.path }}/"
+    src: "{{ repo_root }}/infra/{{ item.path }}/"
+    dest: "{{ deploy_root }}/infra/{{ item.path }}/"
     delete: true
   loop: "{{ compose_project_configs }}"
   register: compose_project_config_sync
@@ -38,9 +38,29 @@
     pull: always
     remove_orphans: true
 
+- name: Read the proxy's root certificate
+  ansible.builtin.command:
+    cmd: docker compose exec -T {{ compose_project_ca_cert.service }} cat {{ compose_project_ca_cert.path }}
+    chdir: "{{ compose_project_dir }}"
+  register: compose_project_ca_cert_pem
+  until: compose_project_ca_cert_pem.rc == 0
+  retries: 10
+  delay: 2
+  changed_when: false
+  when: compose_project_ca_cert is defined and not ansible_check_mode
+
+- name: Save the root certificate on the controller
+  ansible.builtin.copy:
+    content: "{{ compose_project_ca_cert_pem.stdout }}\n"
+    dest: "{{ compose_project_ca_cert.dest }}"
+    mode: "0644"
+  delegate_to: localhost
+  when: compose_project_ca_cert is defined and not ansible_check_mode
+
 - name: Wait until ready
   ansible.builtin.uri:
     url: "{{ compose_project_ready_url }}"
+    ca_path: "{{ compose_project_ca_cert.dest if compose_project_ca_cert is defined else omit }}"
   register: compose_project_ready
   until: compose_project_ready.status == 200
   retries: "{{ compose_project_ready_retries }}"

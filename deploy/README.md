@@ -4,7 +4,7 @@ Compose projects for the lab VMs. Each host includes the fragments in [`../compo
 
 | Host | Fragments | Overrides |
 |---|---|---|
-| `app` (`10.10.10.11`) | `datastores.yml`, `app.yml`, `o11y-agents.yml` | App images from GHCR by tag, no published Postgres/Redis/OTLP ports, `restart: unless-stopped`, memory limits, lab config, collector exporting to `monitoring`, node-exporter in the host network |
+| `app` (`10.10.10.11`) | `datastores.yml`, `app.yml`, `o11y-agents.yml`, plus Caddy in `compose.yaml` | App images from GHCR by tag, only Caddy's 80/443 published (no client, API, Postgres, Redis or OTLP ports), `restart: unless-stopped`, memory limits, lab config, collector exporting to `monitoring`, node-exporter in the host network |
 | `monitoring` (`10.10.10.12`) | `o11y-backends.yml` | `restart: unless-stopped`, memory limits, Tempo's OTLP port published, required Grafana admin password |
 
 ## Files on a VM
@@ -14,7 +14,7 @@ The paths are relative, so a VM needs the same layout as the repository:
 ```
 compose/
 deploy/<host>/        compose.yaml, compose.override.yaml, .env
-infra/o11y/           the configs the host's services mount
+infra/<service>/      the configs the host's services mount (`infra/o11y/…`, `infra/caddy/`)
 ```
 
 Config is committed: every variable a container gets is declared in the fragments or the override. The only file not in git is `.env`, written by the deploy (mode `0600`) from the `.env.example` next to it:
@@ -24,9 +24,31 @@ Config is committed: every variable a container gets is declared in the fragment
 | `app` | `GIT_SHA` (the image tag being deployed), `POSTGRES_PASSWORD`, `COOKIE_SECRET` |
 | `monitoring` | `GRAFANA_ADMIN_PASSWORD` |
 
+## Reaching the app
+
+Caddy (`infra/caddy/Caddyfile`) terminates TLS and routes by hostname:
+
+| URL | To |
+|---|---|
+| `https://app.decentdebates.internal` | `client:3000` |
+| `https://api.decentdebates.internal` | `api:3001`, and `/socket.io/*` to `api:3002` |
+
+Port 80 redirects to HTTPS. The certificates come from Caddy's internal CA (`local_certs`): public CAs don't issue for `.internal`. The CA lives in the `caddy_data` volume; recreating that volume creates a new root certificate, which has to be trusted again.
+
+One-time setup on the Mac:
+
+```bash
+# Name resolution
+echo '10.10.10.11 app.decentdebates.internal api.decentdebates.internal' | sudo tee -a /etc/hosts
+
+# After the first deploy, which saves the root certificate: trust it system-wide
+# (Safari, Chrome and k6 use the keychain; Firefox has its own store)
+sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain deploy/ansible/lab-caddy-root.crt
+```
+
 ## Deploy from the Mac
 
-`deploy/ansible/` deploys both hosts, `monitoring` first. For each host it syncs `compose/`, `deploy/<host>/` and the host's configs under `infra/o11y/`, writes `.env` from ansible-vault, pulls the images and runs `docker compose up -d`, then restarts the services whose config files changed, and waits until the host is ready: `/api/ready` on `app`, Grafana's `/api/health` on `monitoring`. It doesn't roll back: to roll back, deploy the previous tag (see [`../docs/drills/rollbacks.md`](../docs/drills/rollbacks.md) for what that does and doesn't restore).
+`deploy/ansible/` deploys both hosts, `monitoring` first. For each host it syncs `compose/`, `deploy/<host>/` and the host's configs under `infra/` (`compose_project_configs` in `group_vars`), writes `.env` from ansible-vault, pulls the images and runs `docker compose up -d`, then restarts the services whose config files changed, and waits until the host is ready: `https://api.decentdebates.internal/api/ready` on `app` (through Caddy, verified against Caddy's root certificate, which the deploy saves to `deploy/ansible/lab-caddy-root.crt`), Grafana's `/api/health` on `monitoring`. It doesn't roll back: to roll back, deploy the previous tag (see [`../docs/drills/rollbacks.md`](../docs/drills/rollbacks.md) for what that does and doesn't restore).
 
 ```bash
 pnpm run lab:deploy -e git_sha=<tag>

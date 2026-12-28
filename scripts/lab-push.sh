@@ -53,7 +53,7 @@ done
 # The browser's API URLs are baked in, so the client is built per environment.
 # Same values as the `images` job in .github/workflows/ci.yml.
 build client apps/client/Dockerfile "$TAG-lab" \
-  --build-arg NEXT_PUBLIC_API_SERVER_URL=http://10.10.10.11:3001/api \
-  --build-arg NEXT_PUBLIC_WEBSOCKET_SERVER_URL=ws://10.10.10.11:3002
+  --build-arg NEXT_PUBLIC_API_SERVER_URL=https://api.decentdebates.internal/api \
+  --build-arg NEXT_PUBLIC_WEBSOCKET_SERVER_URL=wss://api.decentdebates.internal
 
 echo "Pushed $TAG. Deploy it with GIT_SHA=$TAG in deploy/app/.env."

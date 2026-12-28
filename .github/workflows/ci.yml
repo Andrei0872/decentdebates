@@ -142,8 +142,8 @@ jobs:
             dockerfile: apps/client/Dockerfile
             tag-suffix: -lab
             build-args: |
-              NEXT_PUBLIC_API_SERVER_URL=http://10.10.10.11:3001/api
-              NEXT_PUBLIC_WEBSOCKET_SERVER_URL=ws://10.10.10.11:3002
+              NEXT_PUBLIC_API_SERVER_URL=https://api.decentdebates.internal/api
+              NEXT_PUBLIC_WEBSOCKET_SERVER_URL=wss://api.decentdebates.internal
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1

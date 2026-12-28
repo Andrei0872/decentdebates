@@ -16,6 +16,8 @@ dist/
 .env*.local
 # Written on the lab VMs by the deploy: secrets and the image tag.
 deploy/**/.env
+# Fetched by the deploy from the lab's Caddy; changes when its volume does.
+deploy/ansible/lab-caddy-root.crt
 
 # Tests
 coverage/
