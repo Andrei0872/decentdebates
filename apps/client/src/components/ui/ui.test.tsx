@@ -44,12 +44,12 @@ describe("Menu", () => {
   });
 
   it("doesn't run a disabled action", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
     const { onDelete } = renderMenu();
 
     await user.click(screen.getByRole("button"));
     const item = await screen.findByRole("menuitem", { name: "Delete" });
-    await user.click(item, { pointerEventsCheck: 0 });
+    await user.click(item);
 
     expect(onDelete).not.toHaveBeenCalled();
   });
