@@ -64,10 +64,7 @@ export class UserService {
     `;
     const values = [emailOrUsername];
 
-    const client = await this.pool.connect();
-    const res = await client.query(sqlStr, values);
-
-    client.release();
+    const res = await this.pool.query(sqlStr, values);
 
     return res.rows[0];
   }

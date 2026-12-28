@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { UserService } from "../../src/entities/user/user.service";
 import {
   runMigrations,
+  countCheckedOutConnections,
   createTestPool,
   recreateTestDatabase,
 } from "../helpers/db";
@@ -159,5 +160,11 @@ describe("UserService integration", () => {
         moderatorId,
       }),
     );
+  });
+
+  it("returns the connection to the pool when a user lookup fails", async () => {
+    await expect(service.getOneByEmailOrUsername("\u0000")).rejects.toThrow();
+
+    expect(countCheckedOutConnections(pool)).toBe(0);
   });
 });

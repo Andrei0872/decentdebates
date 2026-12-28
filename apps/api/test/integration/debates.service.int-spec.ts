@@ -6,6 +6,7 @@ import {
 } from "../../src/entities/debates/debates.service";
 import {
   runMigrations,
+  countCheckedOutConnections,
   createTestPool,
   recreateTestDatabase,
 } from "../helpers/db";
@@ -107,4 +108,14 @@ describe("DebatesService integration", () => {
     expect(debates).toHaveLength(1);
     expect(debates[0].title).toBe("An interesting topic#3");
   });
+
+  it.each([{}, { tags: {} }])(
+    "returns every accepted debate when the filters are empty: %j",
+    async (filters) => {
+      const debates = await service.getAll(filters);
+
+      expect(debates).toHaveLength(3);
+      expect(countCheckedOutConnections(pool)).toBe(0);
+    },
+  );
 });

@@ -59,7 +59,6 @@ export class DebatesService {
   }
 
   async getAll(filters?: Filters): Promise<Debate[]> {
-    const client = await this.pool.connect();
     let sqlStr = `
       with debates_tags as (
         select
@@ -94,20 +93,19 @@ export class DebatesService {
 
     const values = [];
 
-    if (filters) {
+    const hasFilters = !!filters?.queryStr || !!filters?.tags?.values;
+    if (hasFilters) {
       const { sql, values: paramsValues } = this.applyDebateFilters(filters);
       sqlStr += ` and ${sql}`;
       values.push(...paramsValues);
     }
 
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
       return res.rows;
     } catch (err) {
       this.logError(err);
       throw new Error("An error occurred while fetching the debates.");
-    } finally {
-      client.release();
     }
   }
 
@@ -655,7 +653,7 @@ export class DebatesService {
 
   private applyDebateFilters(filters: Filters) {
     const queryStrFilter = filters.queryStr ? `%${filters.queryStr}%` : null;
-    const tagsFilter = filters.tags || null;
+    const tagsFilter = filters.tags?.values ? filters.tags : null;
 
     const hasAll = queryStrFilter && tagsFilter;
     if (hasAll) {
