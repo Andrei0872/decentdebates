@@ -1,12 +1,9 @@
 "use client";
 
-import { Icon, PopoverNext } from "@blueprintjs/core";
+import { ChevronDown } from "lucide-react";
 import styles from "./DebateArgument.module.scss";
-// import '@blueprintjs/popover2/src/blueprint-popover2.scss'
-// import "@blueprintjs/popover2/lib/css/blueprint-popover2.css";
 import type { DebateArgument } from "@/store/slices/debates.slice";
 import RichEditor from "../RichEditor/RichEditor";
-import buttonStyles from "@/styles/shared/button.module.scss";
 
 interface Props {
   debateArgumentData: DebateArgument;
@@ -20,75 +17,54 @@ interface Props {
 function DebateArgument(props: Props) {
   const {
     debateArgumentData,
-    isExpanded,
+    isExpanded = false,
     additionalActions,
     readArgument,
     collapseArgument,
   } = props;
+  const { argumentId, content, title, username } = debateArgumentData;
 
   const isAbleToExpand = !!readArgument && !!collapseArgument;
+  const isContentVisible = isExpanded && !!content;
+  const contentId = `argument-${argumentId}-content`;
 
   return (
-    <div className={styles.argument}>
+    <article className={styles.argument}>
       <div className={styles.header}>
-        <h3 className={styles.title}>{debateArgumentData.title}</h3>
-        {additionalActions ? (
-          <div className={styles.actions}>
-            <PopoverNext
-              interactionKind="click"
-              placement="right"
-              content={additionalActions}
-              renderTarget={({ ref, ...targetProps }) => (
-                <span {...targetProps} ref={ref}>
-                  <Icon icon="more" />
-                </span>
-              )}
-            />
-          </div>
-        ) : null}
+        <h3 className={styles.title}>
+          {isAbleToExpand ? (
+            <button
+              type="button"
+              className={styles.toggle}
+              aria-expanded={isExpanded}
+              aria-controls={isContentVisible ? contentId : undefined}
+              onClick={() =>
+                isExpanded
+                  ? collapseArgument(argumentId)
+                  : readArgument(argumentId)
+              }
+            >
+              <span className={styles.titleText}>{title}</span>
+              <ChevronDown aria-hidden size={20} className={styles.chevron} />
+            </button>
+          ) : (
+            title
+          )}
+        </h3>
+        {additionalActions}
       </div>
 
-      {isExpanded && debateArgumentData.content ? (
-        <div className={styles.body}>
+      <p className={styles.author}>by {username}</p>
+
+      {isContentVisible ? (
+        <div id={contentId} className={styles.body}>
           <RichEditor
-            containerClassName={styles.argumentEditorContainer}
-            configOptions={{
-              editable: false,
-              editorState: debateArgumentData.content,
-            }}
+            containerClassName={styles.content}
+            configOptions={{ editable: false, editorState: content }}
           />
         </div>
       ) : null}
-
-      <div className={styles.footer}>
-        <div className={styles.username}>
-          <Icon icon="person" />
-          <span>{debateArgumentData.username}</span>
-        </div>
-
-        {isAbleToExpand ? (
-          <div className={styles.expand}>
-            {!isExpanded ? (
-              <button
-                onClick={() => readArgument(debateArgumentData.argumentId)}
-                type="button"
-                className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.outlined} ${styles.argButton}`}
-              >
-                Read more
-              </button>
-            ) : (
-              <button
-                onClick={() => collapseArgument(debateArgumentData.argumentId)}
-                type="button"
-                className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.outlined} ${styles.argButton}`}
-              >
-                Collapse
-              </button>
-            )}
-          </div>
-        ) : null}
-      </div>
-    </div>
+    </article>
   );
 }
 

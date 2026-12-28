@@ -1,74 +1,94 @@
 .argument {
-  display: flex;
-  flex-direction: column;
-  border: none;
-  border-radius: 5px;
+  width: 100%;
+  min-width: 0;
 }
 
 .header {
-  position: relative;
-  text-align: center;
-  background: var(--cl-secondary-tint-2);
-  border-bottom: 2px solid var(--cl-secondary);
-  padding: 0.5rem;
-}
-
-.actions {
-  position: absolute;
-  top: 0;
-  cursor: pointer;
-  height: 100%;
-  right: 0.5rem;
   display: flex;
-  align-items: center;
-  justify-content: center;
-
-  & h6[class] {
-    color: var(--cl-secondary-shade-1);
-  }
-}
-
-.content {
-  flex-grow: 1;
-}
-
-.footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: var(--cl-secondary-tint-2);
-  padding: 0.3rem 0.5rem;
-}
-
-.body {
-  flex-grow: 1;
-  border: 2px solid var(--cl-secondary-shade-1);
-
-  // Margins won't collapse.
-  border-top: none;
-}
-
-.argumentEditorContainer[class] {
-  width: 100%;
-  border: none;
+  align-items: flex-start;
+  gap: var(--space-1);
 }
 
 .title {
-  color: var(--cl-secondary-shade-1);
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.argButton {
-  font-size: 0.8rem;
-}
-
-.username {
+.toggle {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
-  align-items: center;
-  gap: 0.3rem;
-  color: var(--cl-secondary);
+  gap: var(--space-3);
+  width: calc(100% + var(--space-2));
+  min-height: var(--control-height);
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-block: calc((var(--control-height) - 1.25rem) / 2);
+  padding-inline: var(--space-2) 0;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text);
+  line-height: var(--leading-tight);
+  text-align: start;
+  cursor: pointer;
 
-  & > span {
-    font-weight: bold;
+  &:focus-visible {
+    outline-offset: 0;
+  }
+
+  &:hover .titleText {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+.titleText {
+  min-width: 0;
+}
+
+.chevron {
+  flex: none;
+  margin-inline-end: var(--space-2);
+  transition: transform 0.15s;
+
+  .toggle[aria-expanded="true"] & {
+    transform: rotate(180deg);
+  }
+}
+
+.author {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.body {
+  margin-block-start: var(--space-3);
+}
+
+.content[class] {
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+
+  > div {
+    padding: 0;
+  }
+
+  h1 {
+    font-size: var(--text-xl);
+  }
+
+  h2 {
+    font-size: var(--text-lg);
+  }
+
+  h3 {
+    font-size: var(--text-md);
   }
 }

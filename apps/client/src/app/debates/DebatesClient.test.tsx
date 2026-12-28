@@ -15,17 +15,14 @@ vi.mock("@/components/Layout/Layout", () => ({
   ),
 }));
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
-}));
-
 vi.mock("@/utils/api/debate", () => ({
   fetchDebatesWithFilters: vi.fn(),
   createDebate: vi.fn(),
 }));
 
 import { DebatesClient } from "./DebatesClient";
-import { fetchDebatesWithFilters } from "@/utils/api/debate";
+import { Toaster } from "@/components/ui/Toast/Toaster";
+import { createDebate, fetchDebatesWithFilters } from "@/utils/api/debate";
 
 const mockedFetch = fetchDebatesWithFilters as unknown as ReturnType<
   typeof vi.fn
@@ -41,6 +38,13 @@ const buildDebate = (id: number, overrides: Partial<Debate> = {}): Debate => ({
   tags: [{ id, name: `tag-${id}` }],
   ...overrides,
 });
+
+const currentUser: PublicUser = {
+  id: 1,
+  username: "foo.bar",
+  email: "foo.bar@example.com",
+  role: UserRoles.USER,
+};
 
 const renderWithStore = (
   ui: React.ReactElement,
@@ -73,6 +77,14 @@ describe("DebatesClient", () => {
     expect(screen.getByText("Debate 1")).toBeInTheDocument();
   });
 
+  it("links each title to its debate", () => {
+    renderWithStore(<DebatesClient debates={[buildDebate(7)]} />);
+    expect(screen.getByRole("link", { name: "Debate 7" })).toHaveAttribute(
+      "href",
+      "/debates/7",
+    );
+  });
+
   it('renders a "No Debates found." empty state when the list is empty', () => {
     renderWithStore(<DebatesClient debates={[]} />);
     expect(screen.getByText("No Debates found.")).toBeInTheDocument();
@@ -87,12 +99,7 @@ describe("DebatesClient", () => {
 
   it('shows the "Start a debate" button when a user is logged in', () => {
     renderWithStore(<DebatesClient debates={[buildDebate(1)]} />, {
-      currentUser: {
-        id: 1,
-        username: "foo.bar",
-        email: "foo.bar@example.com",
-        role: UserRoles.USER,
-      },
+      currentUser,
     });
     expect(
       screen.getByRole("button", { name: "Start a debate" }),
@@ -109,7 +116,7 @@ describe("DebatesClient", () => {
       <DebatesClient debates={[buildDebate(1), buildDebate(2)]} />,
     );
 
-    await user.type(screen.getByPlaceholderText("Search by title..."), "only");
+    await user.type(screen.getByLabelText("Search by title"), "only");
 
     await waitFor(() => {
       expect(mockedFetch).toHaveBeenCalledWith({ query: "only" });
@@ -118,6 +125,36 @@ describe("DebatesClient", () => {
     await waitFor(() => {
       expect(screen.getAllByTestId("debate-card")).toHaveLength(1);
       expect(screen.getByText("Only match")).toBeInTheDocument();
+    });
+  });
+
+  it("submits a new debate from the dialog and confirms it", async () => {
+    const user = userEvent.setup();
+    vi.mocked(createDebate).mockResolvedValueOnce({ message: "Submitted" });
+
+    renderWithStore(
+      <Toaster>
+        <DebatesClient debates={[buildDebate(1)]} />
+      </Toaster>,
+      { currentUser },
+    );
+
+    await user.click(screen.getByRole("button", { name: "Start a debate" }));
+    await user.type(await screen.findByLabelText("Debate title"), "New one");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() => {
+      expect(createDebate).toHaveBeenCalledWith({
+        title: "New one",
+        createdTags: [],
+        tagsIds: [],
+      });
+    });
+    expect(await screen.findByText("Submitted")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", { name: "Start a debate" }),
+      ).not.toBeInTheDocument();
     });
   });
 });

@@ -1,31 +1,36 @@
-.tagsMatchingStrategiesContainer {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  padding-inline-start: 0.1rem;
-}
-
-.tagsHeader {
-  color: var(--cl-secondary-shade-1);
-  font-size: 1rem;
-}
-
-.tagsContainer {
+.filters,
+.tagFilter {
   display: flex;
   flex-direction: column;
-  gap: 0.8rem;
+  gap: var(--space-4);
 }
 
-.radioGroup {
+.matching {
   display: flex;
-  align-items: center;
-  gap: 0.2rem;
+  flex-wrap: wrap;
+  gap: 0 var(--space-6);
+  min-width: 0;
+  border: none;
+}
 
-  & > label {
-    background: var(--cl-secondary-tint-2);
-    color: var(--cl-secondary-shade-1);
-    padding: 2px 9px;
-    line-height: 1;
-    border-radius: 4px;
+.legend {
+  font-weight: 600;
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  cursor: pointer;
+
+  input {
+    width: 1.25rem;
+    height: 1.25rem;
+    accent-color: var(--color-text);
   }
+}
+
+.apply {
+  align-self: flex-start;
 }

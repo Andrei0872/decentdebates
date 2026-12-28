@@ -1,11 +1,14 @@
 import { Tag } from "@/types/tag";
-import { useRef, useState } from "react";
-import Input from "../Input/Input";
+import { debounce } from "@/utils/debounce";
+import { useMemo, useRef, useState } from "react";
+import { TextField } from "../ui/TextField/TextField";
 import SimpleCollapse from "../SimpleCollapse/SimpleCollapse";
 import Tags, { TagsRef } from "../Tags/Tags";
 import styles from "./DebateFilters.module.scss";
 import buttonStyles from "@/styles/shared/button.module.scss";
 import { useForm } from "react-hook-form";
+
+const SEARCH_DEBOUNCE_MS = 500;
 
 export interface AppliedDebateFilters {
   query?: string;
@@ -31,6 +34,11 @@ function DebateFilters(props: Props) {
       tagsMatchingStrategy: "any",
     },
   });
+
+  const runDebounced = useMemo(
+    () => debounce((callback: () => void) => callback(), SEARCH_DEBOUNCE_MS),
+    [],
+  );
 
   const applyFilters = () => {
     const filters: AppliedDebateFilters = {
@@ -61,60 +69,51 @@ function DebateFilters(props: Props) {
   };
 
   return (
-    <>
-      <div className={styles.input}>
-        <Input
-          inputRef={inputFilterRef}
-          inputProps={{ placeholder: "Search by title..." }}
-          onChange={applyFilters}
-        />
-      </div>
+    <div className={styles.filters}>
+      <TextField
+        label="Search by title"
+        ref={inputFilterRef}
+        onChange={() => runDebounced(applyFilters)}
+      />
 
-      <SimpleCollapse
-        expandChange={onExpandChange}
-        header={<p className={styles.tagsHeader}>Tags</p>}
-      >
-        <div className={styles.tagsContainer}>
-          <Tags ref={tagFiltersRef} debateTags={props.debateTags} />
+      <SimpleCollapse expandChange={onExpandChange} header="Tags">
+        <div className={styles.tagFilter}>
+          <Tags
+            ref={tagFiltersRef}
+            debateTags={props.debateTags}
+            label="Filter by tags"
+          />
 
-          <div className={styles.tagsMatchingStrategiesContainer}>
-            <div className={styles.radioGroup}>
-              <label className={``} htmlFor="all">
-                All
-              </label>
+          <fieldset className={styles.matching}>
+            <legend className={styles.legend}>Match tags</legend>
+            <label className={styles.option}>
               <input
                 {...register("tagsMatchingStrategy")}
                 type="radio"
-                id="all"
                 value="all"
               />
-            </div>
-
-            <div className={styles.radioGroup}>
-              <label className={``} htmlFor="any">
-                Any
-              </label>
+              All
+            </label>
+            <label className={styles.option}>
               <input
                 {...register("tagsMatchingStrategy")}
                 type="radio"
-                id="any"
                 value="any"
               />
-            </div>
-          </div>
+              Any
+            </label>
+          </fieldset>
 
-          <div className={styles.buttons}>
-            <button
-              onClick={applyFilters}
-              className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.outlined}`}
-              type="button"
-            >
-              Apply filters
-            </button>
-          </div>
+          <button
+            onClick={applyFilters}
+            className={`${buttonStyles.button} ${buttonStyles.outlined} ${styles.apply}`}
+            type="button"
+          >
+            Apply filters
+          </button>
         </div>
       </SimpleCollapse>
-    </>
+    </div>
   );
 }
 

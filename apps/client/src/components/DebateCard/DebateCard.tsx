@@ -1,9 +1,10 @@
-import styles from "./DebateCard.module.scss";
-import tagStyles from "@/styles/shared/debate-tag.module.scss";
-import { Icon } from "@blueprintjs/core";
+import Link from "next/link";
 import { Tag } from "@/types/tag";
+import { formatDate } from "./format-date";
+import styles from "./DebateCard.module.scss";
 
 export interface DebateCardData {
+  id: number;
   title: string;
   createdAt: string;
   username: string;
@@ -14,28 +15,30 @@ interface Props {
   cardData: DebateCardData;
 }
 
-function DebateCard(props: Props) {
-  const { cardData } = props;
+function DebateCard({ cardData }: Props) {
+  const { id, title, createdAt, username, tags } = cardData;
 
   return (
     <div data-testid="debate-card" className={styles.container}>
-      <div data-testid="debate-card-title" className={styles.title}>
-        {cardData.title}
-      </div>
+      <Link
+        href={`/debates/${id}`}
+        data-testid="debate-card-title"
+        className={styles.title}
+      >
+        {title}
+      </Link>
 
-      <div className={styles.info}>
-        <div className={styles.createdBy}>
-          <Icon icon="person" />
-          <span>{cardData.username}</span>
-        </div>
-        <ul className={styles.tags}>
-          {cardData.tags.map((t) => (
-            <li className={tagStyles.debateTag} key={t.id}>
-              {t.name}
-            </li>
-          ))}
-        </ul>
-      </div>
+      <p className={styles.meta}>
+        {tags.length ? (
+          <span className={styles.metaItem}>
+            {tags.map((t) => t.name).join(", ")}
+          </span>
+        ) : null}
+        <span className={styles.metaItem}>by {username}</span>
+        <time className={styles.metaItem} dateTime={createdAt}>
+          {formatDate(createdAt)}
+        </time>
+      </p>
     </div>
   );
 }
