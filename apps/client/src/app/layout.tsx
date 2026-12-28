@@ -5,7 +5,7 @@ import "@/styles/globals.scss";
 import { StoreProvider } from "./StoreProvider";
 import { AuthHydrator } from "./AuthHydrator";
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
   title: "Decent Debates",
@@ -19,7 +19,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.className}>
+    <html lang="en" className={inter.variable}>
       <body>
         <StoreProvider>
           <AuthHydrator>{children}</AuthHydrator>

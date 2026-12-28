@@ -1,21 +1,30 @@
 .bellContainer {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+  border: none;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
 }
 
 .notificationsCount {
   position: absolute;
   top: 0;
-  transform: translateY(-50%) translateX(-50%);
-  left: 95%;
-  background: var(--cl-accent-3);
-  color: #fff;
-  border-radius: 50%;
+  left: 50%;
+  background: var(--color-action);
+  color: var(--color-on-action);
+  border-radius: 99px;
   display: flex;
   justify-content: center;
   align-items: center;
-  min-width: 10px;
-  padding: 1px 3px;
-  font-size: 0.8rem;
+  min-width: 1.25rem;
+  padding: 0 var(--space-1);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
 }
 
 .notificationsList {

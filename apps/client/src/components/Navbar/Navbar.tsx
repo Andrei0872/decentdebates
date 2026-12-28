@@ -7,26 +7,41 @@ import {
 } from "@/store/slices/user.slice";
 import { useAppDispatch, useAppSelector } from "@/utils/hooks/store";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { ReactNode } from "react";
 import NotificationWidget from "../Notification/NotificationWidget";
 import navStyles from "./Navbar.module.scss";
+
+function NavLink({ href, children }: { href: string; children: ReactNode }) {
+  const isCurrent = usePathname() === href;
+
+  return (
+    <Link
+      href={href}
+      className={navStyles.navbarLink}
+      aria-current={isCurrent ? "page" : undefined}
+    >
+      {children}
+    </Link>
+  );
+}
 
 function AuthenticatedUserNavItems() {
   return (
     <>
-      <li className={navStyles.navbarItem}>
-        <Link href="/debates">Debates</Link>
+      <li>
+        <NavLink href="/debates">Debates</NavLink>
       </li>
-      <li className={navStyles.navbarItem}>
-        <Link href="/my-activity">My Activity</Link>
+      <li>
+        <NavLink href="/my-activity">My Activity</NavLink>
       </li>
-      <li className={navStyles.navbarItem}>
-        <Link href="/about">About</Link>
+      <li>
+        <NavLink href="/about">About</NavLink>
       </li>
-      <li className={navStyles.navbarItem}>
-        <Link href="/contribute">Contribute</Link>
+      <li>
+        <NavLink href="/contribute">Contribute</NavLink>
       </li>
-      <li className={navStyles.navbarItem}>
+      <li>
         <NotificationWidget />
       </li>
     </>
@@ -36,10 +51,10 @@ function AuthenticatedUserNavItems() {
 function ModeratorNavItems() {
   return (
     <>
-      <li className={navStyles.navbarItem}>
-        <Link href="/activity">Activity</Link>
+      <li>
+        <NavLink href="/activity">Activity</NavLink>
       </li>
-      <li className={navStyles.navbarItem}>
+      <li>
         <NotificationWidget />
       </li>
     </>
@@ -49,14 +64,14 @@ function ModeratorNavItems() {
 function UnauthenticatedUserNavItems() {
   return (
     <>
-      <li className={navStyles.navbarItem}>
-        <Link href="/debates">Debates</Link>
+      <li>
+        <NavLink href="/debates">Debates</NavLink>
       </li>
-      <li className={navStyles.navbarItem}>
-        <Link href="/about">About</Link>
+      <li>
+        <NavLink href="/about">About</NavLink>
       </li>
-      <li className={navStyles.navbarItem}>
-        <Link href="/contribute">Contribute</Link>
+      <li>
+        <NavLink href="/contribute">Contribute</NavLink>
       </li>
     </>
   );
@@ -65,7 +80,7 @@ function UnauthenticatedUserNavItems() {
 function AdminNavItems() {
   return (
     <>
-      <li className={navStyles.navbarItem}>
+      <li>
         <NotificationWidget />
       </li>
     </>
@@ -94,12 +109,20 @@ function Navbar() {
 
   const navbarItemsKey = user?.role ?? UNAUTHENTICATED_USER_KEY;
   return (
-    <ul className={navStyles.navbar}>
-      {navbarItemsMap[navbarItemsKey]}
-      <li onClick={logoutOrLogIn} className={navStyles.navbarItem}>
-        {!!user ? <span>Log out</span> : <span>Log in</span>}
-      </li>
-    </ul>
+    <nav aria-label="Main">
+      <ul className={navStyles.navbar}>
+        {navbarItemsMap[navbarItemsKey]}
+        <li>
+          <button
+            type="button"
+            className={navStyles.navbarLink}
+            onClick={logoutOrLogIn}
+          >
+            {user ? "Log out" : "Log in"}
+          </button>
+        </li>
+      </ul>
+    </nav>
   );
 }
 

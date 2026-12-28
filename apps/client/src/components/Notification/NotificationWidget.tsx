@@ -9,7 +9,7 @@ import {
   SpinnerSize,
   PopoverNext,
 } from "@blueprintjs/core";
-import { MouseEvent, useEffect, useState } from "react";
+import { MouseEvent, Ref, useEffect, useState } from "react";
 import RichEditor from "../RichEditor/RichEditor";
 import styles from "./NotificationWidget.module.scss";
 import { useRouter } from "next/navigation";
@@ -137,10 +137,16 @@ function NotificationWidget() {
           )
         }
         renderTarget={({ ref, ...targetProps }) => (
-          <span
+          <button
             {...targetProps}
-            className={`${styles.bellContainer} ${targetProps.className}`}
-            ref={ref}
+            type="button"
+            aria-label={
+              unreadNotificationsCount
+                ? `Notifications, ${unreadNotificationsCount} unread`
+                : "Notifications"
+            }
+            className={`${styles.bellContainer} ${targetProps.className ?? ""}`}
+            ref={ref as Ref<HTMLButtonElement>}
           >
             <Icon icon="notifications" />
             {unreadNotificationsCount ? (
@@ -148,7 +154,7 @@ function NotificationWidget() {
                 {unreadNotificationsCount}
               </span>
             ) : null}
-          </span>
+          </button>
         )}
         isOpen={isOpen}
         onInteraction={handleInteraction}

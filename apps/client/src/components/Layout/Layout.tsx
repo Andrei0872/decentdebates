@@ -19,12 +19,18 @@ export default function Layout({ children }: Props) {
         <meta name="description" content="A place for healthy debates." />
       </Head>
 
+      <a className={layoutStyles.skipLink} href="#content">
+        Skip to content
+      </a>
+
       <header className={layoutStyles.header}>
         <h1 className={layoutStyles.title}>Decent Debates</h1>
         <Navbar />
       </header>
 
-      <main className={layoutStyles.main}>{children}</main>
+      <main id="content" tabIndex={-1} className={layoutStyles.main}>
+        {children}
+      </main>
 
       <footer className={layoutStyles.footer}>
         <p>
