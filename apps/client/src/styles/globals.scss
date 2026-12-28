@@ -65,6 +65,7 @@ body {
 }
 
 body {
+  position: relative;
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-sans);
@@ -98,8 +99,9 @@ a:hover {
   outline-offset: 2px;
 }
 
-body > div:first-child {
+.root {
   height: 100%;
+  isolation: isolate;
 }
 
 ul {

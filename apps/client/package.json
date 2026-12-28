@@ -17,6 +17,7 @@
     "test:unit:watch": "vitest"
   },
   "dependencies": {
+    "@base-ui/react": "^1.10.0",
     "@blueprintjs/core": "^6.12.0",
     "@blueprintjs/select": "^6.1.9",
     "@decentdebates/shared-types": "workspace:*",
@@ -35,6 +36,7 @@
     "@types/react-dom": "^18.3.7",
     "axios": "^1.15.0",
     "lexical": "^0.43.0",
+    "lucide-react": "^1.96.0",
     "next": "^16.2.4",
     "react": "^18.3.1",
     "react-dnd": "^16.0.1",
@@ -47,6 +49,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@decentdebates/eslint-config": "workspace:*",
     "@playwright/test": "^1.52.0",
     "@testing-library/jest-dom": "^6.9.1",

@@ -4,6 +4,7 @@ import "@blueprintjs/core/lib/css/blueprint.css";
 import "@/styles/globals.scss";
 import { StoreProvider } from "./StoreProvider";
 import { AuthHydrator } from "./AuthHydrator";
+import { Toaster } from "@/components/ui/Toast/Toaster";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
@@ -21,9 +22,13 @@ export default function RootLayout({
   return (
     <html lang="en" className={inter.variable}>
       <body>
-        <StoreProvider>
-          <AuthHydrator>{children}</AuthHydrator>
-        </StoreProvider>
+        <div className="root">
+          <Toaster>
+            <StoreProvider>
+              <AuthHydrator>{children}</AuthHydrator>
+            </StoreProvider>
+          </Toaster>
+        </div>
       </body>
     </html>
   );

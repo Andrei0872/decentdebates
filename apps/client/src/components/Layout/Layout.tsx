@@ -24,7 +24,7 @@ export default function Layout({ children }: Props) {
       </a>
 
       <header className={layoutStyles.header}>
-        <h1 className={layoutStyles.title}>Decent Debates</h1>
+        <p className={layoutStyles.title}>Decent Debates</p>
         <Navbar />
       </header>
 
