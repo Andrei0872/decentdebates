@@ -11,6 +11,7 @@
     "format": "turbo run format",
     "format:fix": "turbo run format:fix",
     "test:unit": "turbo run test:unit",
+    "check:client": "turbo run lint format typecheck test:unit --filter client",
     "docker:up": "docker compose up -d --wait",
     "docker:down": "docker compose --profile '*' down",
     "docker:prod-local:up": "docker compose -p decentdebates-prodlocal up -d --wait",

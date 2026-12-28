@@ -1,5 +1,6 @@
 import globals from "globals";
 import base from "./base.js";
+import { restrictPoolConnect } from "./pool-connect.js";
 import { restrictProcessEnv } from "./process-env.js";
 
 const TEST_FILES = [
@@ -28,6 +29,7 @@ export default [
       },
     },
   },
+  ...restrictPoolConnect(["**/with-transaction.ts"]),
   ...restrictProcessEnv([
     "**/config.ts",
     "**/instrumentation.ts",

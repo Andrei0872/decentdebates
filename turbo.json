@@ -39,6 +39,11 @@
         "^format:fix"
       ]
     },
+    "typecheck": {
+      "dependsOn": [
+        "^build"
+      ]
+    },
     "test:unit": {
       "dependsOn": [
         "^build"

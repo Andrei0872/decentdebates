@@ -12,6 +12,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --check \"src/**/*.{ts,tsx,scss,css}\" \"tests/**/*.ts\"",
     "format:fix": "prettier --write \"src/**/*.{ts,tsx,scss,css}\" \"tests/**/*.ts\"",
+    "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest"

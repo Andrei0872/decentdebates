@@ -155,3 +155,12 @@ export async function getNotificationRecipientIdsByTitle(
 
   return result.rows;
 }
+
+export async function countTagsByName(pool: Pool, name: string) {
+  const result = await pool.query<{ count: number }>(
+    "select count(*)::int as count from debate_tag where name = $1",
+    [name],
+  );
+
+  return result.rows[0].count;
+}

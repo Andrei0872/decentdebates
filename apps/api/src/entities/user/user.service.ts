@@ -24,7 +24,6 @@ export class UserService {
   }
 
   public async insertOne(registerUserDTO: RegisterUserDTO): Promise<User> {
-    const client = await this.pool.connect();
     const values = [
       registerUserDTO.username,
       registerUserDTO.password,
@@ -33,7 +32,7 @@ export class UserService {
     ];
 
     try {
-      const res = await client.query(
+      const res = await this.pool.query(
         `
           insert into ${TABLE_NAME} ${TABLE_COLUMNS}
           values ($1, $2, $3, $4)
@@ -46,8 +45,6 @@ export class UserService {
     } catch (err) {
       this.logError(err);
       throw err;
-    } finally {
-      client.release();
     }
   }
 
@@ -111,9 +108,8 @@ export class UserService {
     `;
     const values = [user.id];
 
-    const client = await this.pool.connect();
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
 
       return res.rows;
     } catch (err) {
@@ -121,8 +117,6 @@ export class UserService {
       throw new Error(
         "An error occurred while fetching the user's activity(debates).",
       );
-    } finally {
-      client.release();
     }
   }
 
@@ -158,9 +152,8 @@ export class UserService {
     `;
     const values = [user.id];
 
-    const client = await this.pool.connect();
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
 
       return res.rows;
     } catch (err) {
@@ -168,8 +161,6 @@ export class UserService {
       throw new Error(
         "An error occurred while fetching the user's activity(arguments).",
       );
-    } finally {
-      client.release();
     }
   }
 
@@ -215,15 +206,12 @@ export class UserService {
     `;
     const values = [ticketId, user.id];
 
-    const client = await this.pool.connect();
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
       return res.rows[0];
     } catch (err) {
       this.logError(err);
       throw new Error("An error occurred while fetching the debate.");
-    } finally {
-      client.release();
     }
   }
 
@@ -260,15 +248,12 @@ export class UserService {
     `;
     const values = [ticketId, user.id];
 
-    const client = await this.pool.connect();
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
       return res.rows[0];
     } catch (err) {
       this.logError(err);
       throw err;
-    } finally {
-      client.release();
     }
   }
 }

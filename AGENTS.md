@@ -23,6 +23,7 @@ Monorepo with `pnpm` workspaces and Turborepo.
 - Cross-app contracts belong in `packages/shared-types`, not duplicated between `apps/client` and `apps/api`.
 - No imports across apps. Shared code must go through a package.
 - All DB-related code belongs in `packages/db`.
+- Query with `pool.query()` for one statement, or `withTransaction()` from `@decentdebates/db` for several. ESLint rejects `pool.connect()`, because a connection that isn't released is lost until the process restarts.
 
 ## Commands
 
@@ -88,6 +89,9 @@ Dockerfiles: `apps/api/Dockerfile`, `apps/notification-worker/Dockerfile`, `apps
 ```bash
 # Unit tests of every package that has them
 pnpm test:unit
+
+# Client — lint, format, types and unit tests (no running services needed)
+pnpm run check:client
 
 # API — unit (from apps/api or root)
 pnpm --filter api test:unit
@@ -166,6 +170,17 @@ Besides shipping the product, this project is a vehicle for learning product and
 - Don't write comments in code, config files or scripts. Explanations go in the conversation, the commit message or the docs.
 - Run and verify through the scripts in `package.json` / `turbo.json`; don't invoke `node dist/...` or tool binaries directly. If a workflow has no script, say so and propose one.
 - Don't write to the dev database (registering users, creating debates) to verify behavior without asking first.
+
+## Parallel agents
+
+For work split between several agents:
+
+- **One git worktree per agent**, created from a commit, with its own `pnpm install --frozen-lockfile`. Each file has one owner. An agent that needs a change in someone else's file reports it.
+- **No shared running services.** Agents don't use the dev server, the API, a database or a browser. Tests use fake API responses.
+- **Verification is automated checks only:** lint, format, types and unit tests (`pnpm run check:client` for client work). No screenshots or visual checks: the user reviews the look.
+- **Every command has a time limit** of two minutes. If a command hangs or something outside the task is broken, stop and report it instead of investigating.
+- **The coordinator merges** the branches and runs the checks again on the merged result.
+- **Before starting parallel work**, fix known bugs in anything the agents depend on, and search for other cases of the same bug.
 
 ## Testing conventions
 
