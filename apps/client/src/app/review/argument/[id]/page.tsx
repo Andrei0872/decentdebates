@@ -8,6 +8,7 @@ import { ReviewHeader } from "@/app/review/ReviewHeader";
 import { useReviewComments } from "@/app/review/useReviewComments";
 import CommentsSection from "@/components/Comments/CommentsSection";
 import Layout from "@/components/Layout/Layout";
+import { ErrorMessage } from "@/components/shared/ErrorMessage";
 import ExportContentPlugin, {
   ExportContentRefData,
 } from "@/components/RichEditor/plugins/ExportContentPlugin";
@@ -33,6 +34,7 @@ import {
   fetchArgumentAsModerator,
   fetchArgumentAsUser,
 } from "@/utils/api/review";
+import { getErrorStatus } from "@/utils/api/error";
 import { useAppDispatch } from "@/utils/hooks/store";
 import { useRequiredUser } from "@/utils/hooks/use-required-user";
 import { CounterargumentPanel } from "./CounterargumentPanel";
@@ -275,6 +277,8 @@ function Argument() {
   const panelContainerRef = useRef<HTMLDivElement>(null);
   const panelTriggerRef = useRef<HTMLButtonElement>(null);
 
+  const [hasArgumentError, setHasArgumentError] = useState(false);
+
   const canAddComments =
     !!argument && argument.boardList !== BoardLists.ACCEPTED;
 
@@ -287,11 +291,14 @@ function Argument() {
       ? fetchArgumentAsModerator
       : fetchArgumentAsUser)(ticketId)
       .then((arg) => setArgument(arg))
-      .catch(() => {
-        router.push("/");
-        dispatch(setCurrentUser(null));
+      .catch((error) => {
+        if (getErrorStatus(error) === 401) {
+          dispatch(setCurrentUser(null));
+          return;
+        }
+        setHasArgumentError(true);
       });
-  }, [dispatch, router, ticketId, user]);
+  }, [dispatch, ticketId, user]);
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -455,7 +462,14 @@ function Argument() {
           ) : (
             <>
               <ReviewHeader title="Argument review" />
-              <p role="status">Loading...</p>
+              {hasArgumentError ? (
+                <ErrorMessage>
+                  The argument could not be loaded. Refresh the page to try
+                  again.
+                </ErrorMessage>
+              ) : (
+                <p role="status">Loading...</p>
+              )}
             </>
           )}
 

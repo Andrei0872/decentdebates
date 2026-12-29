@@ -8,6 +8,7 @@ import { ReviewHeader } from "@/app/review/ReviewHeader";
 import { useReviewComments } from "@/app/review/useReviewComments";
 import CommentsSection from "@/components/Comments/CommentsSection";
 import Layout from "@/components/Layout/Layout";
+import { ErrorMessage } from "@/components/shared/ErrorMessage";
 import { Page } from "@/components/ui/Page/Page";
 import { TextField } from "@/components/ui/TextField/TextField";
 import { toast } from "@/components/ui/Toast/toast";
@@ -24,6 +25,7 @@ import {
 } from "@/types/review";
 import { Tag } from "@/types/tag";
 import { fetchDebateAsModerator, fetchDebateAsUser } from "@/utils/api/review";
+import { getErrorStatus } from "@/utils/api/error";
 import { useAppDispatch } from "@/utils/hooks/store";
 import { useRequiredUser } from "@/utils/hooks/use-required-user";
 
@@ -165,6 +167,8 @@ function Debate() {
     null,
   );
 
+  const [hasDebateError, setHasDebateError] = useState(false);
+
   const canAddComments = !!debate && debate.boardList !== BoardLists.ACCEPTED;
 
   useEffect(() => {
@@ -176,11 +180,14 @@ function Debate() {
       ? fetchDebateAsModerator
       : fetchDebateAsUser)(ticketId)
       .then((r) => setDebate(r.debate))
-      .catch(() => {
-        router.push("/");
-        dispatch(setCurrentUser(null));
+      .catch((error) => {
+        if (getErrorStatus(error) === 401) {
+          dispatch(setCurrentUser(null));
+          return;
+        }
+        setHasDebateError(true);
       });
-  }, [dispatch, router, ticketId, user]);
+  }, [dispatch, ticketId, user]);
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -305,7 +312,13 @@ function Debate() {
         ) : (
           <>
             <ReviewHeader title="Debate review" />
-            <p role="status">Loading...</p>
+            {hasDebateError ? (
+              <ErrorMessage>
+                The debate could not be loaded. Refresh the page to try again.
+              </ErrorMessage>
+            ) : (
+              <p role="status">Loading...</p>
+            )}
           </>
         )}
 

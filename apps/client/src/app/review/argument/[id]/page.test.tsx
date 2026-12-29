@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ArgumentType } from "@/store/slices/debates.slice";
-import { createApiError } from "@/test-utils/api-error";
+import { createApiError, createNetworkError } from "@/test-utils/api-error";
 import { createEditorContent } from "@/test-utils/editor-content";
 import {
   buildUser,
@@ -111,5 +111,37 @@ describe("Argument review page", () => {
 
     expect(await screen.findByText("They wait for you.")).toBeVisible();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["the network fails", createNetworkError()],
+    ["the server fails", createApiError(500)],
+    ["access is denied", createApiError(403)],
+  ])("keeps the user logged in when %s", async (_case, error) => {
+    respondWith({
+      "/review/user/argument/7": () => Promise.reject(error),
+      "/comment/7": () => Promise.resolve({ data: { data: [] } }),
+    });
+    storeUserInBrowser(buildUser());
+
+    renderApp(<ArgumentReview />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The argument could not be loaded. Refresh the page to try again.",
+    );
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("logs the user out when the session has expired", async () => {
+    respondWith({
+      "/review/user/argument/7": () => Promise.reject(createApiError(401)),
+      "/comment/7": () => Promise.resolve({ data: { data: [] } }),
+    });
+    storeUserInBrowser(buildUser());
+
+    renderApp(<ArgumentReview />);
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/"));
   });
 });
