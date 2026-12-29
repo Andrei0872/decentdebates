@@ -37,18 +37,33 @@ export function DebatesClient(props: Props) {
   const [debates, setDebates] = useState(props.debates);
   const [isDebateModalOpen, setIsDebateModalOpen] = useState(false);
 
-  const { register, handleSubmit, reset } = useForm<NewDebateData>();
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { isSubmitting },
+  } = useForm<NewDebateData>();
 
   const user = useAppSelector(selectCurrentUser);
 
   const createDebateTagsRef = useRef<TagsRef | null>(null);
 
   const onApplyFilters = (filters: AppliedDebateFilters) => {
-    fetchDebatesWithFilters(filters).then((debates) => setDebates(debates));
+    fetchDebatesWithFilters(filters)
+      .then((debates) => setDebates(debates))
+      .catch(() =>
+        toast.error("Couldn't filter the debates. Please try again."),
+      );
   };
 
   const startDebate = () => {
     setIsDebateModalOpen(true);
+  };
+
+  const onDebateModalOpenChange = (open: boolean) => {
+    if (!isSubmitting) {
+      setIsDebateModalOpen(open);
+    }
   };
 
   const onNewDebateSubmit = async (data: NewDebateData) => {
@@ -56,16 +71,21 @@ export function DebatesClient(props: Props) {
       return;
     }
 
-    setIsDebateModalOpen(false);
-    reset();
-
     const { tags, createdTags } = createDebateTagsRef.current.getSelectedTags();
     const debateData: CreateDebateData = {
       title: data.title,
       createdTags,
       tagsIds: tags.map((t: Tag) => t.id),
     };
-    createDebate(debateData).then((r) => toast.success(r.message));
+
+    try {
+      const { message } = await createDebate(debateData);
+      toast.success(message);
+      setIsDebateModalOpen(false);
+      reset();
+    } catch {
+      toast.error("Couldn't submit the debate. Please try again.");
+    }
   };
 
   const debateTags = useMemo(() => {
@@ -112,7 +132,7 @@ export function DebatesClient(props: Props) {
       <Dialog
         title="Start a debate"
         open={isDebateModalOpen}
-        onOpenChange={setIsDebateModalOpen}
+        onOpenChange={onDebateModalOpenChange}
       >
         <form
           className={styles.createDebateForm}
@@ -126,7 +146,12 @@ export function DebatesClient(props: Props) {
             debateTags={debateTags}
           />
 
-          <Button variant="primary" className={styles.submit} type="submit">
+          <Button
+            variant="primary"
+            className={styles.submit}
+            type="submit"
+            disabled={isSubmitting}
+          >
             Submit
           </Button>
         </form>
