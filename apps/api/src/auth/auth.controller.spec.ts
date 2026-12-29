@@ -151,4 +151,36 @@ describe("AuthController", () => {
       await post(path, body, oldCookie).expect(500);
     });
   });
+
+  describe("logout", () => {
+    it("invalidates the session and clears its cookie", async () => {
+      const cookie = getSessionCookie(await post("login", CREDENTIALS));
+
+      const response = await post("logout", undefined, cookie).expect(204);
+
+      expect(getSessionCookie(response)).toBe(
+        `${config.SESSION_COOKIE_NAME}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax`,
+      );
+      await getMe(cookie).expect(401);
+    });
+
+    it("succeeds without a session and when repeated", async () => {
+      await post("logout").expect(204);
+
+      const cookie = getSessionCookie(await post("login", CREDENTIALS));
+      await post("logout", undefined, cookie).expect(204);
+      await post("logout", undefined, cookie).expect(204);
+    });
+
+    it("fails when the session cannot be destroyed", async () => {
+      const cookie = getSessionCookie(await post("login", CREDENTIALS));
+      jest
+        .spyOn(store, "destroy")
+        .mockImplementation((_sid, callback) =>
+          callback(new Error("store unavailable")),
+        );
+
+      await post("logout", undefined, cookie).expect(500);
+    });
+  });
 });

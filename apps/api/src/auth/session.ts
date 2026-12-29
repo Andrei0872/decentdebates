@@ -13,3 +13,7 @@ export async function startUserSession(req: Request, user: UserCookieData) {
   req.session.user = user;
   await promisify(req.session.save).call(req.session);
 }
+
+export async function destroySession(req: Request) {
+  await promisify(req.session.destroy).call(req.session);
+}

@@ -2,6 +2,7 @@ import * as session from "express-session";
 import { FactoryProvider } from "@nestjs/common";
 import { SESSION_STORE_TOKEN } from "src/redis/redis.module";
 import { config } from "src/config";
+import { SESSION_COOKIE_OPTIONS } from "./session-cookie";
 
 export const SESSION_MIDDLEWARE_TOKEN = "@SESSION_MIDDLEWARE_TOKEN";
 
@@ -18,12 +19,8 @@ export const SESSION_MIDDLEWARE_PROVIDER: FactoryProvider<any> = {
       rolling: true,
       name: config.SESSION_COOKIE_NAME,
       cookie: {
-        // Behind a proxy, `req.secure` comes from `X-Forwarded-Proto`, which
-        // Express only trusts with `trust proxy` set (`TRUST_PROXY_HOPS`).
-        secure: config.SESSION_COOKIE_SECURE,
-        httpOnly: true,
+        ...SESSION_COOKIE_OPTIONS,
         maxAge: SESSION_MAX_AGE_MS,
-        sameSite: "lax",
       },
     });
     return sessionMiddleware;
