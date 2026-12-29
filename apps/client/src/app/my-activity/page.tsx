@@ -15,11 +15,14 @@ import { useEffect, useMemo, useState } from "react";
 
 function MyActivity() {
   const [activities, setActivities] = useState<UserActivity[]>([]);
+  const [hasLoadFailed, setHasLoadFailed] = useState(false);
 
   const router = useRouter();
 
   useEffect(() => {
-    fetchUserActivity().then((activities) => setActivities(activities));
+    fetchUserActivity()
+      .then((activities) => setActivities(activities))
+      .catch(() => setHasLoadFailed(true));
   }, []);
 
   const ongoingItems = useMemo(() => {
@@ -61,10 +64,16 @@ function MyActivity() {
           actions={<Button onClick={() => router.back()}>Back</Button>}
         />
 
-        <div className={styles.sections}>
-          {renderSection("Ongoing", ongoingItems)}
-          {renderSection("Solved", solvedItems)}
-        </div>
+        {hasLoadFailed ? (
+          <p role="alert">
+            Couldn&apos;t load your activity. Please reload the page.
+          </p>
+        ) : (
+          <div className={styles.sections}>
+            {renderSection("Ongoing", ongoingItems)}
+            {renderSection("Solved", solvedItems)}
+          </div>
+        )}
       </Page>
     </Layout>
   );
