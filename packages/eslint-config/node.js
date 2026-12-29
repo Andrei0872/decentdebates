@@ -1,7 +1,7 @@
 import globals from "globals";
 import base from "./base.js";
-import { restrictPoolConnect } from "./pool-connect.js";
 import { restrictProcessEnv } from "./process-env.js";
+import { restrictSyntax } from "./restricted-syntax.js";
 
 const TEST_FILES = [
   "**/*.spec.ts",
@@ -29,7 +29,7 @@ export default [
       },
     },
   },
-  ...restrictPoolConnect(["**/with-transaction.ts"]),
+  ...restrictSyntax({ poolConnectAllowedIn: ["**/with-transaction.ts"] }),
   ...restrictProcessEnv([
     "**/config.ts",
     "**/instrumentation.ts",
