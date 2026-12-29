@@ -1,6 +1,6 @@
 "use client";
 
-import styles from "@/styles/Debates.module.scss";
+import styles from "./Debates.module.scss";
 import Layout from "@/components/Layout/Layout";
 import { Debate } from "@/store/slices/debates.slice";
 import DebateCard from "@/components/DebateCard/DebateCard";

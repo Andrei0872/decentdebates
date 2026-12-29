@@ -24,7 +24,7 @@ import {
   setCurrentUser,
   UserRoles,
 } from "@/store/slices/user.slice";
-import styles from "@/styles/ReviewArgument.module.scss";
+import styles from "./ReviewArgument.module.scss";
 import { Comment, UpdateCommentData } from "@/types/comment";
 import {
   ArgumentAsModerator,

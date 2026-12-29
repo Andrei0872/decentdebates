@@ -6,7 +6,7 @@ import ArgumentCard from "@/components/UserActivity/ArgumentCard/ArgumentCard";
 import DebateCard from "@/components/UserActivity/DebateCard/DebateCard";
 import { Page } from "@/components/ui/Page/Page";
 import { PageHeader } from "@/components/ui/PageHeader/PageHeader";
-import styles from "@/styles/MyActivity.module.scss";
+import styles from "./MyActivity.module.scss";
 import buttonStyles from "@/styles/shared/button.module.scss";
 import { ActivityTypes, CardTypes, UserActivity } from "@/types/user";
 import { fetchUserActivity } from "@/utils/api/user";

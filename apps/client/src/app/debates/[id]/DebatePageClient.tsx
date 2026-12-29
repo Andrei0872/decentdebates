@@ -10,7 +10,7 @@ import React, {
   useState,
 } from "react";
 import { ChevronRight, MessageSquarePlus, MessagesSquare } from "lucide-react";
-import styles from "@/styles/DebatePage.module.scss";
+import styles from "./DebatePage.module.scss";
 import DebateArgumentCard from "@/components/DebateArgument/DebateArgument";
 import { Menu, MenuItem } from "@/components/ui/Menu/Menu";
 import { Page } from "@/components/ui/Page/Page";

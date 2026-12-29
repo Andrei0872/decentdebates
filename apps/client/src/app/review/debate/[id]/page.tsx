@@ -18,8 +18,7 @@ import {
   setCurrentUser,
   UserRoles,
 } from "@/store/slices/user.slice";
-import styles from "@/styles/ReviewDebate.module.scss";
-import tagStyles from "@/styles/shared/debate-tag.module.scss";
+import styles from "./ReviewDebate.module.scss";
 import { Comment, UpdateCommentData } from "@/types/comment";
 import {
   DebateAsModerator,
@@ -42,7 +41,7 @@ function DebateMeta({ tags, children }: DebateMetaProps) {
       {tags.length ? (
         <ul className={styles.tags} aria-label="Tags">
           {tags.map((t) => (
-            <li className={tagStyles.debateTag} key={t.id}>
+            <li className={styles.tag} key={t.id}>
               {t.name}
             </li>
           ))}

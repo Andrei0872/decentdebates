@@ -23,7 +23,7 @@ import {
   setActivityPreviewedCardDebate,
 } from "@/store/slices/moderator.slice";
 import { selectCurrentUser, setCurrentUser } from "@/store/slices/user.slice";
-import styles from "@/styles/ModeratorActivity.module.scss";
+import styles from "./ModeratorActivity.module.scss";
 import { api } from "@/utils/api";
 import {
   approveArgument,

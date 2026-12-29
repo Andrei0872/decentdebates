@@ -3,7 +3,7 @@ import { api } from "@/utils/api";
 import { useAppDispatch } from "@/utils/hooks/store";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import formStyles from "@/styles/shared/form.module.scss";
+import formStyles from "../shared/form.module.scss";
 import { TextField } from "../ui/TextField/TextField";
 import buttonStyles from "@/styles/shared/button.module.scss";
 import styles from "./Login.module.scss";

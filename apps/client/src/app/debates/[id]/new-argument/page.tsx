@@ -2,7 +2,7 @@
 
 import Layout from "@/components/Layout/Layout";
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import styles from "@/styles/NewArgument.module.scss";
+import styles from "./NewArgument.module.scss";
 import RichEditor from "@/components/RichEditor/RichEditor";
 import { useForm } from "react-hook-form";
 import ExportContentPlugin, {

@@ -8,7 +8,7 @@ import {
   ModeratorActivity,
 } from "@/dtos/moderator/get-activity.dto";
 import type { User } from "@/store/slices/user.slice";
-import styles from "@/styles/ModeratorActivity.module.scss";
+import styles from "./ModeratorActivity.module.scss";
 import { TicketType } from "./TicketType";
 
 export const CARD_ITEM_TYPE = "CARD";

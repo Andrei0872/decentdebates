@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { RefObject, useSyncExternalStore } from "react";
 import RichEditor from "@/components/RichEditor/RichEditor";
 import { DebateArgument } from "@/store/slices/debates.slice";
-import styles from "@/styles/ReviewArgument.module.scss";
+import styles from "./ReviewArgument.module.scss";
 
 const SIDE_BY_SIDE_QUERY = "(min-width: 64rem)";
 

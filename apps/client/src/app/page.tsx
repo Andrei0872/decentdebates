@@ -1,6 +1,6 @@
 "use client";
 
-import styles from "@/styles/Home.module.scss";
+import styles from "./Home.module.scss";
 import Layout from "@/components/Layout/Layout";
 import Login from "@/components/Login/Login";
 import Register from "@/components/Register/Register";

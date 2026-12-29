@@ -1,7 +1,7 @@
 import { ReactNode, Ref, useId } from "react";
 import { useDrop } from "react-dnd";
 import { BoardLists } from "@/dtos/moderator/get-activity.dto";
-import styles from "@/styles/ModeratorActivity.module.scss";
+import styles from "./ModeratorActivity.module.scss";
 import { BOARD_TITLES, canMoveTicket } from "./board";
 import { CARD_ITEM_TYPE, DragItem } from "./BoardCard";
 

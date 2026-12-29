@@ -1,6 +1,6 @@
 "use client";
 
-import styles from "@/styles/Contribute.module.scss";
+import styles from "./Contribute.module.scss";
 import Layout from "@/components/Layout/Layout";
 import SimpleCollapse from "@/components/SimpleCollapse/SimpleCollapse";
 import { Page } from "@/components/ui/Page/Page";

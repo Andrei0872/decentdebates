@@ -1,0 +1,21 @@
+.meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.tag {
+  padding: var(--space-1) var(--space-2);
+  border-radius: 99px;
+  background: var(--color-line);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  line-height: 1;
+}

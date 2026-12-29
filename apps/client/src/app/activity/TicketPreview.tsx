@@ -6,7 +6,7 @@ import {
   CardLabels,
   ModeratorActivity,
 } from "@/dtos/moderator/get-activity.dto";
-import styles from "@/styles/ModeratorActivity.module.scss";
+import styles from "./ModeratorActivity.module.scss";
 import buttonStyles from "@/styles/shared/button.module.scss";
 import { reviewPath } from "./board";
 import { TicketType } from "./TicketType";

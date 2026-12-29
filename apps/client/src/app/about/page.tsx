@@ -1,7 +1,7 @@
 import Layout from "@/components/Layout/Layout";
 import { Page } from "@/components/ui/Page/Page";
 import { PageHeader } from "@/components/ui/PageHeader/PageHeader";
-import styles from "@/styles/About.module.scss";
+import styles from "./About.module.scss";
 
 export default function About() {
   return (

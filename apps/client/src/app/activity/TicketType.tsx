@@ -4,7 +4,7 @@ import {
   ModeratorActivity,
 } from "@/dtos/moderator/get-activity.dto";
 import { ArgumentType } from "@/store/slices/debates.slice";
-import styles from "@/styles/ModeratorActivity.module.scss";
+import styles from "./ModeratorActivity.module.scss";
 
 interface Props {
   ticket: ModeratorActivity;
