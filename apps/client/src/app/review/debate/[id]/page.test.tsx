@@ -1,0 +1,78 @@
+import { screen, waitFor } from "@testing-library/react";
+import { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createApiError } from "@/test-utils/api-error";
+import {
+  buildUser,
+  renderApp,
+  storeUserInBrowser,
+} from "@/test-utils/render-app";
+import { api } from "@/utils/api";
+import DebateReview from "./page";
+
+const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn() }));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  useParams: () => ({ id: "7" }),
+}));
+vi.mock("@/env", () => ({ env: {} }));
+vi.mock("@/utils/api", () => ({ api: { get: vi.fn() } }));
+vi.mock("socket.io-client", () => ({
+  io: () => ({ on: vi.fn(), connect: vi.fn(), disconnect: vi.fn() }),
+}));
+vi.mock("@/components/Layout/Layout", () => ({
+  default: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+}));
+
+const debate = { id: 3, ticketId: 7, title: "Cats or dogs", tags: [] };
+
+const respondWith = (responses: Record<string, () => Promise<unknown>>) =>
+  vi
+    .mocked(api.get)
+    .mockImplementation(
+      (url) => responses[url]?.() ?? Promise.reject(createApiError(404)),
+    );
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  localStorage.clear();
+});
+
+describe("Debate review page", () => {
+  it("shows the debate to a logged-in user after a refresh", async () => {
+    respondWith({
+      "/review/user/debate/7": () => Promise.resolve({ data: { debate } }),
+      "/comment/7": () => Promise.resolve({ data: { data: [] } }),
+    });
+    storeUserInBrowser(buildUser());
+
+    renderApp(<DebateReview />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Cats or dogs" }),
+    ).toBeVisible();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("redirects a guest without requesting anything", async () => {
+    renderApp(<DebateReview />);
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/"));
+    expect(api.get).not.toHaveBeenCalled();
+  });
+
+  it("says when the comments could not be loaded", async () => {
+    respondWith({
+      "/review/user/debate/7": () => Promise.resolve({ data: { debate } }),
+      "/comment/7": () => Promise.reject(createApiError(500)),
+    });
+    storeUserInBrowser(buildUser());
+
+    renderApp(<DebateReview />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The comments could not be loaded. Refresh the page to try again.",
+    );
+  });
+});

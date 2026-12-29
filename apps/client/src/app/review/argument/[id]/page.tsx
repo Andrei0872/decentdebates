@@ -19,11 +19,7 @@ import { toast } from "@/components/ui/Toast/toast";
 import { BoardLists } from "@/dtos/moderator/get-activity.dto";
 import { env } from "@/env";
 import { ArgumentType, DebateArgument } from "@/store/slices/debates.slice";
-import {
-  selectCurrentUser,
-  setCurrentUser,
-  UserRoles,
-} from "@/store/slices/user.slice";
+import { setCurrentUser, UserRoles } from "@/store/slices/user.slice";
 import styles from "./ReviewArgument.module.scss";
 import { Comment, UpdateCommentData } from "@/types/comment";
 import {
@@ -37,7 +33,8 @@ import {
   fetchArgumentAsModerator,
   fetchArgumentAsUser,
 } from "@/utils/api/review";
-import { useAppDispatch, useAppSelector } from "@/utils/hooks/store";
+import { useAppDispatch } from "@/utils/hooks/store";
+import { useRequiredUser } from "@/utils/hooks/use-required-user";
 import { CounterargumentPanel } from "./CounterargumentPanel";
 
 interface ArgumentMetaProps {
@@ -255,7 +252,8 @@ function Argument() {
 
   const dispatch = useAppDispatch();
 
-  const user = useAppSelector(selectCurrentUser);
+  const user = useRequiredUser();
+  const isLoggedIn = !!user;
 
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const [argument, setArgument] = useState<
@@ -264,8 +262,15 @@ function Argument() {
   const [counterargument, setCounterargument] = useState<DebateArgument | null>(
     null,
   );
-  const { comments, latestComment, receiveComment, updateComment } =
-    useReviewComments(ticketId);
+  const {
+    comments,
+    latestComment,
+    hasLoadError,
+    receiveComment,
+    updateComment,
+  } = useReviewComments(ticketId, isLoggedIn);
+
+  const [hasCounterargumentError, setHasCounterargumentError] = useState(false);
 
   const panelContainerRef = useRef<HTMLDivElement>(null);
   const panelTriggerRef = useRef<HTMLButtonElement>(null);
@@ -275,7 +280,6 @@ function Argument() {
 
   useEffect(() => {
     if (!user) {
-      router.push("/");
       return;
     }
 
@@ -290,6 +294,10 @@ function Argument() {
   }, [dispatch, router, ticketId, user]);
 
   useEffect(() => {
+    if (!isLoggedIn) {
+      return;
+    }
+
     socket = io(`${env.NEXT_PUBLIC_WEBSOCKET_SERVER_URL}/review`, {
       autoConnect: false,
       withCredentials: true,
@@ -337,7 +345,7 @@ function Argument() {
       socket?.disconnect();
       socket = undefined;
     };
-  }, [receiveComment, router, ticketId, updateComment]);
+  }, [isLoggedIn, receiveComment, router, ticketId, updateComment]);
 
   const addComment = (comment: string) => {
     socket?.emit("comment/argument:create", {
@@ -375,13 +383,14 @@ function Argument() {
 
     setIsPanelOpen(!isPanelOpen);
 
-    if (counterargument) {
+    if (isPanelOpen || counterargument) {
       return;
     }
 
-    fetchArgument(argument.debateId, argument.counterargumentToId).then(
-      (counterarg) => setCounterargument(counterarg),
-    );
+    setHasCounterargumentError(false);
+    fetchArgument(argument.debateId, argument.counterargumentToId)
+      .then((counterarg) => setCounterargument(counterarg))
+      .catch(() => setHasCounterargumentError(true));
   };
 
   const onUpdateArgument = (data: UpdateArgumentData) => {
@@ -453,6 +462,7 @@ function Argument() {
           <CommentsSection
             comments={comments}
             latestComment={latestComment}
+            hasLoadError={hasLoadError}
             currentUserId={user?.id}
             canAddComments={canAddComments}
             onAdd={addComment}
@@ -465,6 +475,7 @@ function Argument() {
           onClose={() => setIsPanelOpen(false)}
           title={argument?.counterargumentToTitle ?? "Counterargument"}
           counterargument={counterargument}
+          hasLoadError={hasCounterargumentError}
           containerRef={panelContainerRef}
           triggerRef={panelTriggerRef}
         />

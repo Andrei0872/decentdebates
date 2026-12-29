@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { Menu } from "@/components/ui/Menu/Menu";
 import { Button } from "@/components/ui/Button/Button";
 import { Comment as IComment } from "@/types/comment";
+import { ErrorMessage } from "../shared/ErrorMessage";
 import Comment, { CommentRef } from "./Comment";
 import styles from "./CommentsSection.module.scss";
 
 interface Props {
   comments: IComment[];
   latestComment: IComment | null;
+  hasLoadError?: boolean;
   currentUserId?: number;
   canAddComments: boolean;
   onAdd: (content: string) => void;
@@ -19,6 +21,7 @@ function CommentsSection(props: Props) {
   const {
     comments,
     latestComment,
+    hasLoadError,
     currentUserId,
     canAddComments,
     onAdd,
@@ -91,6 +94,12 @@ function CommentsSection(props: Props) {
           </p>
         ) : null}
       </div>
+
+      {hasLoadError ? (
+        <ErrorMessage>
+          The comments could not be loaded. Refresh the page to try again.
+        </ErrorMessage>
+      ) : null}
 
       {comments.length ? (
         <ul className={styles.list}>
