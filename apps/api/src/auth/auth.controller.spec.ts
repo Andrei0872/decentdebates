@@ -118,5 +118,37 @@ describe("AuthController", () => {
       const me = await getMe(getSessionCookie(response)).expect(200);
       expect(me.body.id).toBe(PUBLIC_USER.id);
     });
+
+    it("replaces the session the request came with", async () => {
+      const oldCookie = getSessionCookie(await post("login", CREDENTIALS));
+
+      const response = await post(path, body, oldCookie).expect(201);
+      const newCookie = getSessionCookie(response);
+
+      expect(newCookie.split(";")[0]).not.toBe(oldCookie.split(";")[0]);
+      await getMe(oldCookie).expect(401);
+      await getMe(newCookie).expect(200);
+    });
+
+    it("fails when the session cannot be saved", async () => {
+      jest
+        .spyOn(store, "set")
+        .mockImplementation((_sid, _session, callback) =>
+          callback(new Error("store unavailable")),
+        );
+
+      await post(path, body).expect(500);
+    });
+
+    it("fails when the old session cannot be discarded", async () => {
+      const oldCookie = getSessionCookie(await post("login", CREDENTIALS));
+      jest
+        .spyOn(store, "destroy")
+        .mockImplementation((_sid, callback) =>
+          callback(new Error("store unavailable")),
+        );
+
+      await post(path, body, oldCookie).expect(500);
+    });
   });
 });

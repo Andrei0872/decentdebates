@@ -15,6 +15,7 @@ import { RegisterUserDTO } from "../entities/user/dtos/register-user.dto";
 import { LoginUserDTO } from "src/entities/user/dtos/login-user.dto";
 import { getPublicUser } from "src/entities/user/user.model";
 import { config } from "src/config";
+import { startUserSession } from "./session";
 
 export const AUTH_THROTTLE = { ttl: 60_000, limit: config.AUTH_THROTTLE_LIMIT };
 
@@ -33,7 +34,7 @@ export class AuthController {
   ) {
     const user = await this.authService.register(registerUserDTO);
 
-    (req as any).session.user = this.authService.getUserCookieFields(user);
+    await startUserSession(req, this.authService.getUserCookieFields(user));
 
     return res.status(HttpStatus.CREATED).json({
       data: getPublicUser(user),
@@ -48,7 +49,7 @@ export class AuthController {
   ) {
     const user = await this.authService.login(loginUserDTO);
 
-    (req as any).session.user = this.authService.getUserCookieFields(user);
+    await startUserSession(req, this.authService.getUserCookieFields(user));
 
     return res.status(HttpStatus.CREATED).json({
       data: getPublicUser(user),
