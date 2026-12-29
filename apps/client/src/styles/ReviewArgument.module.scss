@@ -1,216 +1,140 @@
-.moderatorArgumentContainer {
-  --argument-content-width: calc(20% + 25vw);
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: 64rem) {
+    &.withPanel {
+      grid-template-columns: minmax(0, 1fr) 24rem;
+    }
+  }
 }
 
-.debateIcon {
-  width: 1rem;
-  height: 1rem;
-  display: block;
-  background-image: url(/icons/paragraph.svg);
-}
-
-.buttons {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0.5rem 3rem;
-}
-
-.debateInfo {
-  // TODO: set it properly.
-  width: 50vw;
-  margin-inline: auto;
-  background: var(--cl-secondary-tint-2);
-  border-radius: 6px;
-}
-
-.debateTitleContainer {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--cl-secondary-shade-1);
-}
-
-.argContainer {
+.meta {
   display: flex;
   flex-direction: column;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  margin-top: 1.6rem;
+  gap: var(--space-1) var(--space-3);
 }
 
-.argInfo {
-  display: flex;
-  gap: 0.8rem;
-  align-items: center;
-}
-
-.argTitle {
-  font-size: 1.7rem;
-}
-
-.argTitle > input {
-  font-size: inherit;
-}
-
-.argContent {
-  margin-block-start: 0.7rem;
-  width: var(--argument-content-width);
-}
-
-.commentButtons {
-  width: 50vw;
-  margin-inline: auto;
-  margin-block-start: 0.5rem;
-  display: flex;
-  gap: 0.9rem;
-}
-
-.panelsContainer {
-  position: relative;
-  overflow: hidden;
-
-  --width-transition-duration: 0.2s;
-}
-
-.leftPanel {
-  transition: width var(--width-transition-duration) ease-in-out;
-}
-
-.rightPanel {
-  width: 0px;
-  visibility: hidden;
-  transition: all var(--width-transition-duration) ease-in-out;
-  position: absolute;
-  top: 0;
-  right: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  padding-inline: 2rem;
-  padding-block-start: 3rem;
+.counterargumentButton {
+  min-height: 1.5rem;
   border: none;
-  gap: 1rem;
-}
-
-.rightPanel.isVisible {
-  visibility: visible;
-  width: 400px;
-}
-
-.argumentEditor[class] {
-  width: 100%;
-  border: 1px solid var(--cl-secondary-tint-1);
-}
-
-.counterargumentTitle {
-  color: var(--cl-secondary-shade-1);
-}
-
-.counterargumentTitle span {
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text);
+  font-weight: 600;
+  text-align: start;
   text-decoration: underline;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
   cursor: pointer;
+
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+.submission {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.readOnlySubmission {
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.editorLabel {
+  margin-block-end: var(--space-1);
   font-weight: 600;
 }
 
-.counterargumentEditor[class] {
-  width: 100%;
+.readOnlyEditor[class] {
+  min-height: 0;
+  padding: 0;
   border: none;
-}
+  border-radius: 0;
+  background: transparent;
 
-.rightPanel .counterargumentTitle {
-  border-bottom: 1px solid black;
-  padding: 0.2rem;
-}
+  > div {
+    padding: 0;
+  }
 
-.counterargumentEditorContainer {
-  padding: 0.2rem;
-}
+  h1 {
+    font-size: var(--text-xl);
+  }
 
-.commenter {
-  background: var(--cl-secondary-tint-1);
-  color: var(--cl-neutral-2);
-  font-weight: bold;
-  padding: 2px 5px;
-  line-height: 1;
-  border-radius: 4px;
+  h2 {
+    font-size: var(--text-lg);
+  }
 
-  &.isOwnComment {
-    background: var(--cl-primary);
-    color: var(--cl-secondary);
+  h3 {
+    font-size: var(--text-md);
   }
 }
 
-.commentActions {
-  border: 1px solid black;
+.panel {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  padding: var(--space-4) var(--page-gutter);
+  background: var(--color-surface);
+  overflow-y: auto;
+
+  &:focus {
+    outline: none;
+  }
+
+  @media (min-width: 64rem) {
+    position: sticky;
+    inset: var(--space-4) auto auto;
+    max-height: calc(100dvh - 2 * var(--space-4));
+    margin: var(--space-6) var(--space-4) var(--space-6) 0;
+    padding: var(--space-4);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius);
+  }
 }
 
-.commentActionsIcon {
+.panelHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
+
+.panelTitle {
+  min-width: 0;
+  padding-block: var(--space-1);
+  font-size: var(--text-xl);
+  overflow-wrap: anywhere;
+}
+
+.panelClose {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text);
   cursor: pointer;
-}
 
-.argUserInformation,
-.argModeratorInformation,
-.argNoModerator {
-  width: var(--argument-content-width);
-  margin-inline: auto;
-  display: flex;
-  justify-content: flex-end;
-  margin-block-start: 0.5rem;
-}
-
-:where(.argUserInformation .addedBy, .argModeratorInformation .reviewedBy)
-  > span {
-  font-style: italic;
-  font-weight: 600;
-}
-
-.addedBy,
-.reviewedBy {
-  color: var(--cl-secondary-shade-1);
-}
-
-.argType {
-  color: #fff;
-  padding: 2.1px 5px;
-  border-radius: 6px;
-  line-height: 1;
-
-  &.CON {
-    background: var(--cl-accent-1);
-  }
-
-  &.PRO {
-    background: var(--cl-accent-2);
-  }
-}
-
-.commentCreatedAt {
-  color: var(--cl-secondary-shade-1);
-}
-
-.commentIsEdited {
-  color: var(--cl-secondary);
-}
-
-.commentActionsContainer {
-  color: var(--cl-secondary-shade-1);
-  margin-inline-start: auto;
-}
-
-.userArgEditButtons {
-  width: var(--argument-content-width);
-  margin-inline: auto;
-  display: flex;
-  gap: 0.5rem;
-}
-
-.rightPanelContent {
-  border: 1px solid var(--cl-neutral-3);
-  border-radius: 6px;
-  padding: 0.3rem 0.5rem;
-  background: var(--cl-secondary-tint-2);
-
-  & .counterargumentTitle {
-    color: initial;
-    border: none;
+  &:hover {
+    background: var(--color-line);
   }
 }

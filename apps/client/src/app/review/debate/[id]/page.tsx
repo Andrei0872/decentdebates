@@ -1,62 +1,70 @@
 "use client";
 
-import Comment, { CommentRef } from "@/components/Comments/Comment";
-import CommentsLayout from "@/components/Comments/CommentsLayout";
+import { useParams, useRouter } from "next/navigation";
+import { ChangeEvent, ReactNode, useEffect, useState } from "react";
+import { io, Socket } from "socket.io-client";
+import { EditActions } from "@/app/review/EditActions";
+import { ReviewHeader } from "@/app/review/ReviewHeader";
+import { useReviewComments } from "@/app/review/useReviewComments";
+import CommentsSection from "@/components/Comments/CommentsSection";
 import Layout from "@/components/Layout/Layout";
+import { Page } from "@/components/ui/Page/Page";
+import { TextField } from "@/components/ui/TextField/TextField";
+import { toast } from "@/components/ui/Toast/toast";
+import { BoardLists } from "@/dtos/moderator/get-activity.dto";
+import { env } from "@/env";
 import {
   selectCurrentUser,
   setCurrentUser,
   UserRoles,
 } from "@/store/slices/user.slice";
-import { useAppDispatch, useAppSelector } from "@/utils/hooks/store";
-import { useRouter, useParams } from "next/navigation";
-import { BaseSyntheticEvent, useEffect, useRef, useState } from "react";
-
 import styles from "@/styles/ReviewDebate.module.scss";
-import { io, Socket } from "socket.io-client";
-import { fetchTicketComments } from "@/utils/api/comment";
-import { Comment as IComment, UpdateCommentData } from "@/types/comment";
-import {
-  Icon,
-  Intent,
-  Menu,
-  MenuItem,
-  OverlayToaster,
-  PopoverNext,
-  Position,
-} from "@blueprintjs/core";
-import { fetchDebateAsModerator, fetchDebateAsUser } from "@/utils/api/review";
+import tagStyles from "@/styles/shared/debate-tag.module.scss";
+import { Comment, UpdateCommentData } from "@/types/comment";
 import {
   DebateAsModerator,
   DebateAsUser,
   ReviewItemType,
   UpdateDebateData,
 } from "@/types/review";
-import buttonStyles from "@/styles/shared/button.module.scss";
-import tagStyles from "@/styles/shared/debate-tag.module.scss";
-import { BoardLists } from "@/dtos/moderator/get-activity.dto";
-import { env } from "@/env";
+import { Tag } from "@/types/tag";
+import { fetchDebateAsModerator, fetchDebateAsUser } from "@/utils/api/review";
+import { useAppDispatch, useAppSelector } from "@/utils/hooks/store";
+
+interface DebateMetaProps {
+  tags: Tag[];
+  children: ReactNode;
+}
+function DebateMeta({ tags, children }: DebateMetaProps) {
+  return (
+    <div className={styles.meta}>
+      {children}
+      {tags.length ? (
+        <ul className={styles.tags} aria-label="Tags">
+          {tags.map((t) => (
+            <li className={tagStyles.debateTag} key={t.id}>
+              {t.name}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
 
 interface ModeratorDebateContentProps {
   debateData: DebateAsModerator;
 }
-function ModeratorDebateContent(props: ModeratorDebateContentProps) {
-  const { debateData } = props;
-
+function ModeratorDebateContent({ debateData }: ModeratorDebateContentProps) {
   return (
-    <div className={styles.debateContent}>
-      <h1 className={styles.debateTitle}>{debateData.title}</h1>
-      <ul className={styles.debateTags}>
-        {debateData.debateTags.map((t, i) => (
-          <li className={tagStyles.debateTag} key={i}>
-            {t.name}
-          </li>
-        ))}
-      </ul>
-      <div className={styles.addedBy}>
-        Added by: <span>{debateData.username}</span>
-      </div>
-    </div>
+    <ReviewHeader
+      title={debateData.title}
+      meta={
+        <DebateMeta tags={debateData.debateTags}>
+          <p>Added by {debateData.username}</p>
+        </DebateMeta>
+      }
+    />
   );
 }
 
@@ -73,17 +81,15 @@ function UserDebateContent(props: UserDebateContentProps) {
   const [debateModifiedFields, setDebateModifiedFields] =
     useState<DebateModifiedFields>({ title: undefined });
 
-  const canEditArgument =
+  const canEditDebate =
     debateData && debateData.boardList !== BoardLists.ACCEPTED;
 
-  const toggleEditOrSave = () => {
-    if (!isEditMode) {
-      setIsEditMode(true);
-      setDebateModifiedFields({ title: debateData.title });
+  const startEditing = () => {
+    setIsEditMode(true);
+    setDebateModifiedFields({ title: debateData.title });
+  };
 
-      return;
-    }
-
+  const saveChanges = () => {
     setIsEditMode(false);
 
     props.updateDebate(debateModifiedFields);
@@ -95,9 +101,7 @@ function UserDebateContent(props: UserDebateContentProps) {
     setDebateModifiedFields({ title: undefined });
   };
 
-  const onTitleChanged = (
-    ev: BaseSyntheticEvent<InputEvent, any, HTMLInputElement>,
-  ) => {
+  const onTitleChanged = (ev: ChangeEvent<HTMLInputElement>) => {
     const { value } = ev.target;
     if (!value.trim()) {
       return;
@@ -109,63 +113,39 @@ function UserDebateContent(props: UserDebateContentProps) {
   };
 
   return (
-    <div className={styles.debateContent}>
-      <h1 className={styles.debateTitle}>
-        {isEditMode ? (
-          <input
-            type="text"
-            value={debateModifiedFields.title}
-            onChange={onTitleChanged}
-          />
-        ) : (
-          <>{debateData.title}</>
-        )}
-      </h1>
-      <ul className={styles.debateTags}>
-        {debateData.tags.map((t, i) => (
-          <li className={tagStyles.debateTag} key={i}>
-            {t.name}
-          </li>
-        ))}
-      </ul>
+    <>
+      <ReviewHeader
+        title={debateData.title}
+        actions={
+          canEditDebate ? (
+            <EditActions
+              isEditing={isEditMode}
+              editLabel="Edit title"
+              onEdit={startEditing}
+              onSave={saveChanges}
+              onCancel={cancelChanges}
+            />
+          ) : null
+        }
+        meta={
+          <DebateMeta tags={debateData.tags}>
+            {debateData.moderatorId ? (
+              <p>Reviewed by {debateData.moderatorUsername}</p>
+            ) : null}
+          </DebateMeta>
+        }
+      />
 
-      {debateData.moderatorId ? (
-        <div className={styles.reviewedBy}>
-          Reviewed by: <span>{debateData.moderatorUsername}</span>
-        </div>
+      {isEditMode ? (
+        <TextField
+          label="Debate title"
+          value={debateModifiedFields.title}
+          onChange={onTitleChanged}
+        />
       ) : null}
-
-      {canEditArgument ? (
-        <div className={styles.userArgEditButtons}>
-          <button
-            className={`${buttonStyles.button} ${isEditMode ? buttonStyles.success : buttonStyles.warning} ${buttonStyles.contained}`}
-            onClick={toggleEditOrSave}
-            type="button"
-          >
-            {!isEditMode ? "Edit title" : "Save Changes"}
-          </button>
-
-          {isEditMode ? (
-            <button
-              className={`${buttonStyles.button} ${buttonStyles.danger} ${buttonStyles.contained}`}
-              onClick={cancelChanges}
-              type="button"
-            >
-              Cancel Changes
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
+    </>
   );
 }
-
-const toasterOptions = {
-  autoFocus: false,
-  canEscapeKeyClear: true,
-  position: Position.TOP,
-  usePortal: true,
-};
 
 let socket: Socket | undefined;
 function Debate() {
@@ -177,17 +157,13 @@ function Debate() {
 
   const user = useAppSelector(selectCurrentUser);
 
-  const [comments, setComments] = useState<IComment[]>([]);
+  const { comments, latestComment, receiveComment, updateComment } =
+    useReviewComments(ticketId);
   const [debate, setDebate] = useState<DebateAsModerator | DebateAsUser | null>(
     null,
   );
-  const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
 
-  const editableCommentRef = useRef<CommentRef | null>(null);
-  const toasterRef = useRef<OverlayToaster>(null);
-
-  const canEditArgument = debate && debate.boardList !== BoardLists.ACCEPTED;
-  const canAddComments = canEditArgument;
+  const canAddComments = !!debate && debate.boardList !== BoardLists.ACCEPTED;
 
   useEffect(() => {
     if (!user) {
@@ -216,38 +192,24 @@ function Debate() {
       router.push("/");
     });
 
-    socket.on("comment/debate:create", (data: any) => {
-      const { insertedComment } = data;
-      if (!insertedComment) {
-        return;
-      }
-
-      editableCommentRef.current?.clearContent();
-      setComments((comments) => [...comments, insertedComment]);
-    });
+    socket.on(
+      "comment/debate:create",
+      (data: { insertedComment?: Comment }) => {
+        if (data.insertedComment) {
+          receiveComment(data.insertedComment);
+        }
+      },
+    );
 
     socket.on(
       "comment/debate:update",
       (data: { updatedComment: UpdateCommentData }) => {
-        const { updatedComment } = data;
-
-        setComments((comments) =>
-          comments.map((c) =>
-            +c.commentId === +updatedComment.commentId
-              ? { ...c, content: updatedComment.content }
-              : c,
-          ),
-        );
+        updateComment(data.updatedComment);
       },
     );
 
     socket.on("debate:update", (data: UpdateDebateData) => {
-      toasterRef.current?.show({
-        icon: "tick-circle",
-        intent: Intent.WARNING,
-        message: "The debate has been updated!",
-        timeout: 3000,
-      });
+      toast.info("The debate has been updated!");
 
       setDebate((d) => {
         if (d?.reviewItemType !== ReviewItemType.MODERATOR) {
@@ -266,30 +228,9 @@ function Debate() {
       socket?.disconnect();
       socket = undefined;
     };
-  }, [router, ticketId]);
+  }, [receiveComment, router, ticketId, updateComment]);
 
-  useEffect(() => {
-    fetchTicketComments(ticketId).then((comments) => {
-      setComments(comments);
-    });
-  }, [ticketId]);
-
-  useEffect(() => {
-    if (editingCommentId) {
-      editableCommentRef.current?.getEditor()?.setEditable(true);
-    }
-  }, [editingCommentId]);
-
-  const redirectBack = () => {
-    router.back();
-  };
-
-  const addComment = () => {
-    const comment = editableCommentRef.current?.getContent();
-    if (!comment) {
-      return;
-    }
-
+  const addComment = (comment: string) => {
     socket?.emit("comment/debate:create", {
       comment,
       debateTitle: debate?.title,
@@ -298,56 +239,21 @@ function Debate() {
     });
   };
 
-  const startEditingComment = (comment: IComment) => {
-    setEditingCommentId(comment.commentId);
-  };
-
-  const cancelEditing = (comment: IComment) => {
-    const editor = editableCommentRef.current?.getEditor();
-    if (!editor) {
-      return;
-    }
-
-    editor.setEditable(false);
-    editor.setEditorState(editor.parseEditorState(comment.content));
-
-    setEditingCommentId(null);
-  };
-
-  const saveCommentEdits = (comment: IComment) => {
-    const commentContent = editableCommentRef.current?.getContent();
-    if (!commentContent) {
-      return;
-    }
-
+  const saveComment = (
+    comment: Comment,
+    content: string,
+    onDone: () => void,
+  ) => {
     socket?.emit(
       "comment/debate:update",
-      {
-        content: commentContent,
-        commentId: comment.commentId,
-      },
+      { content, commentId: comment.commentId },
       (responseMessage: string) => {
         if (responseMessage === "OK") {
-          setComments((comments) =>
-            comments.map((c) =>
-              c.commentId === comment.commentId
-                ? { ...c, content: commentContent }
-                : c,
-            ),
-          );
-
-          toasterRef.current?.show({
-            icon: "tick-circle",
-            intent: Intent.SUCCESS,
-            message: "Comment successfully updated.",
-            timeout: 3000,
-          });
+          updateComment({ content, commentId: comment.commentId });
+          toast.success("Comment successfully updated.");
         }
 
-        const editor = editableCommentRef.current?.getEditor();
-        editor?.setEditable(false);
-
-        setEditingCommentId(null);
+        onDone();
       },
     );
   };
@@ -376,150 +282,37 @@ function Debate() {
           title: data.title!,
         });
 
-        toasterRef.current?.show({
-          icon: "tick-circle",
-          intent: Intent.SUCCESS,
-          message: "Debate successfully updated.",
-          timeout: 3000,
-        });
+        toast.success("Debate successfully updated.");
       },
     );
   };
 
   return (
     <Layout>
-      <section className={styles.buttons}>
-        <button
-          className={`${buttonStyles.button} ${buttonStyles.secondary}`}
-          onClick={redirectBack}
-          type="button"
-        >
-          Back
-        </button>
-      </section>
+      <Page width="narrow">
+        {debate?.reviewItemType === ReviewItemType.MODERATOR ? (
+          <ModeratorDebateContent debateData={debate} />
+        ) : debate?.reviewItemType === ReviewItemType.USER ? (
+          <UserDebateContent
+            updateDebate={onUpdateDebate}
+            debateData={debate}
+          />
+        ) : (
+          <>
+            <ReviewHeader title="Debate review" />
+            <p role="status">Loading...</p>
+          </>
+        )}
 
-      <CommentsLayout
-        mainContent={
-          debate?.reviewItemType === ReviewItemType.MODERATOR ? (
-            <ModeratorDebateContent debateData={debate} />
-          ) : debate?.reviewItemType === ReviewItemType.USER ? (
-            <UserDebateContent
-              updateDebate={onUpdateDebate}
-              debateData={debate}
-            />
-          ) : (
-            <p>Loading...</p>
-          )
-        }
-      >
-        <CommentsLayout.CommentsList>
-          {comments.map((c) => (
-            <div key={c.commentId}>
-              <Comment
-                commentData={c}
-                isEditable={c.commentId === editingCommentId}
-                ref={(r) => {
-                  if (c.commentId === editingCommentId) {
-                    editableCommentRef.current = r;
-                  }
-                }}
-                renderHeader={() => {
-                  if (c.commentId === editingCommentId) {
-                    return null;
-                  }
-
-                  return (
-                    <>
-                      <div
-                        className={`${styles.commenter} ${user?.id === c.commenterId ? styles.isOwnComment : ""}`}
-                      >
-                        {c.commenterUsername}
-                      </div>
-                      <div className={styles.commentCreatedAt}>
-                        {c.createdAt}
-                      </div>
-                      <div className={styles.commentIsEdited}>Edited</div>
-
-                      {c.commenterId === user?.id ? (
-                        <div className={styles.commentActionsContainer}>
-                          <PopoverNext
-                            interactionKind="click"
-                            placement="right"
-                            usePortal={false}
-                            content={
-                              <Menu
-                                className={styles.commentActions}
-                                key="menu"
-                              >
-                                <MenuItem
-                                  onClick={() => startEditingComment(c)}
-                                  icon="edit"
-                                  text="Edit comment"
-                                />
-                              </Menu>
-                            }
-                          >
-                            <span>
-                              <Icon
-                                className={styles.commentActionsIcon}
-                                icon="more"
-                              />
-                            </span>
-                          </PopoverNext>
-                        </div>
-                      ) : null}
-                    </>
-                  );
-                }}
-              />
-
-              {c.commentId === editingCommentId ? (
-                <div className={styles.commentButtons}>
-                  <button
-                    className={`${buttonStyles.button} ${buttonStyles.danger} ${buttonStyles.contained}`}
-                    onClick={() => cancelEditing(c)}
-                  >
-                    Cancel Edits
-                  </button>
-
-                  <button
-                    className={`${buttonStyles.button} ${buttonStyles.success} ${buttonStyles.contained}`}
-                    onClick={() => saveCommentEdits(c)}
-                  >
-                    Save Edits
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          ))}
-
-          {canAddComments ? (
-            <Comment
-              ref={(r) => {
-                if (!editingCommentId) {
-                  editableCommentRef.current = r;
-                }
-              }}
-              isEditable={true}
-            />
-          ) : null}
-        </CommentsLayout.CommentsList>
-
-        {canAddComments ? (
-          <div className={styles.commentButtons}>
-            <button
-              className={`${buttonStyles.button} ${buttonStyles.success} ${buttonStyles.contained}`}
-              disabled={!!editingCommentId}
-              type="button"
-              onClick={addComment}
-            >
-              Add Comment
-            </button>
-          </div>
-        ) : null}
-      </CommentsLayout>
-
-      <OverlayToaster {...toasterOptions} ref={toasterRef} />
+        <CommentsSection
+          comments={comments}
+          latestComment={latestComment}
+          currentUserId={user?.id}
+          canAddComments={canAddComments}
+          onAdd={addComment}
+          onSave={saveComment}
+        />
+      </Page>
     </Layout>
   );
 }

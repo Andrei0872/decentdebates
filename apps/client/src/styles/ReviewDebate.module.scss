@@ -1,95 +1,12 @@
-.debateContent {
-  margin-block-start: 2rem;
+.meta {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  width: 50vw;
-  margin-inline: auto;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
 }
 
-.addedBy,
-.reviewedBy {
-  align-self: flex-end;
-  color: var(--cl-secondary-shade-1);
-  margin-block-start: 0.8rem;
-}
-
-:where(.addedBy, .reviewedBy) > span {
-  font-style: italic;
-  font-weight: 600;
-}
-
-.buttons {
+.tags {
   display: flex;
-  justify-content: flex-end;
-  padding: 0.5rem 3rem;
-}
-
-.commentButtons {
-  width: 50vw;
-  margin-inline: auto;
-  margin-block-start: 0.5rem;
-  display: flex;
-  gap: 0.9rem;
-}
-
-.isOwnComment {
-  font-weight: bold;
-}
-
-.commentActions {
-  border: 1px solid black;
-}
-
-.commentActionsIcon {
-  cursor: pointer;
-}
-
-.debateTitle input {
-  font-size: inherit;
-}
-
-.debateTitle {
-  font-size: 1.7rem;
-}
-
-.commenter {
-  background: var(--cl-secondary-tint-1);
-  color: var(--cl-neutral-2);
-  font-weight: bold;
-  padding: 2px 5px;
-  line-height: 1;
-  border-radius: 4px;
-
-  &.isOwnComment {
-    background: var(--cl-primary);
-    color: var(--cl-secondary);
-  }
-}
-
-.commentCreatedAt {
-  color: var(--cl-secondary-shade-1);
-}
-
-.commentIsEdited {
-  color: var(--cl-secondary);
-}
-
-.commentActionsContainer {
-  color: var(--cl-secondary-shade-1);
-  margin-inline-start: auto;
-}
-
-.userArgEditButtons {
-  width: var(--argument-content-width);
-  margin-inline: auto;
-  display: flex;
-  gap: 0.5rem;
-  margin-block-start: 0.6rem;
-}
-
-.debateTags {
-  display: flex;
-  justify-content: center;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
