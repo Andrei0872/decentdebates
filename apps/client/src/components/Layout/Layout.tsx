@@ -1,10 +1,7 @@
 import layoutStyles from "./Layout.module.scss";
 
-import Head from "next/head";
 import { ReactNode } from "react";
 import Navbar from "../Navbar/Navbar";
-
-export const SITE_TITLE = "Decent Debates";
 
 interface Props {
   children: ReactNode;
@@ -13,12 +10,6 @@ interface Props {
 export default function Layout({ children }: Props) {
   return (
     <div className={layoutStyles.container}>
-      <Head>
-        <title>{SITE_TITLE}</title>
-        <link rel="icon" href="/favicon.ico" />
-        <meta name="description" content="A place for healthy debates." />
-      </Head>
-
       <a className={layoutStyles.skipLink} href="#content">
         Skip to content
       </a>

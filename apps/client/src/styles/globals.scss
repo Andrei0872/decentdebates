@@ -1,4 +1,6 @@
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   padding: 0;
   margin: 0;
@@ -45,18 +47,6 @@
   --control-height: 2.5rem;
   --page-width: 65rem;
   --page-gutter: clamp(1rem, 4vw, 2rem);
-
-  --cl-primary: var(--color-soft);
-  --cl-neutral-1: var(--color-line);
-  --cl-neutral-2: var(--color-text);
-  --cl-neutral-3: var(--color-line);
-  --cl-secondary: var(--color-text);
-  --cl-secondary-tint-1: var(--color-line);
-  --cl-secondary-tint-2: var(--color-surface);
-  --cl-secondary-shade-1: var(--color-text);
-  --cl-accent-1: var(--color-against);
-  --cl-accent-2: var(--color-for);
-  --cl-accent-3: var(--color-action);
 }
 
 html,
@@ -106,10 +96,6 @@ a:hover {
 
 ul {
   list-style: none;
-}
-
-p {
-  margin-bottom: 0 !important;
 }
 
 .link:hover {

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
-import "@blueprintjs/core/lib/css/blueprint.css";
 import "@/styles/globals.scss";
 import { StoreProvider } from "./StoreProvider";
 import { AuthHydrator } from "./AuthHydrator";
