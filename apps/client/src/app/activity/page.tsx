@@ -1,5 +1,6 @@
 "use client";
 
+import { isAxiosError } from "axios";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { DndProvider } from "react-dnd";
@@ -39,6 +40,7 @@ import { TicketPreview } from "./TicketPreview";
 
 function Activity() {
   const [activityBoards, setActivityBoards] = useState<BoardData[]>([]);
+  const [busyTicketIds, setBusyTicketIds] = useState<number[]>([]);
 
   const previewedCard = useAppSelector(selectPreviewedCard);
   const crtModerator = useAppSelector(selectCurrentUser);
@@ -51,12 +53,25 @@ function Activity() {
       .then((r) => getActivityDTO(r.data.data))
       .then((r) => setActivityBoards(r))
       .catch((err) => {
-        if ([401, 403].includes(err.response.status)) {
+        const status = isAxiosError(err) ? err.response?.status : undefined;
+        if (status === 401 || status === 403) {
           dispatch(setCurrentUser(null));
           router.push("/");
+          return;
         }
+        toast.error("Couldn't load the board. Please reload the page.");
       });
   }, [dispatch, router]);
+
+  const trackTicket = useCallback(
+    <T,>(ticketId: number, request: Promise<T>): Promise<T> => {
+      setBusyTicketIds((ids) => [...ids, ticketId]);
+      return request.finally(() =>
+        setBusyTicketIds((ids) => ids.filter((id) => id !== ticketId)),
+      );
+    },
+    [],
+  );
 
   const onItemDropped = useCallback(
     (item: DragItem, toBoardList: BoardLists) => {
@@ -70,26 +85,43 @@ function Activity() {
         return;
       }
 
+      const originalPosition = activityBoards
+        .find((b) => b.boardList === item.fromBoardList)
+        ?.cards.findIndex((c) => c.ticketId === item.cardData.ticketId);
+
       setActivityBoards((boards) => placeTicket(boards, movedCard));
 
-      api.patch(`/moderator/activity/ticket/${movedCard.ticketId}`, {
-        boardList: toBoardList,
+      trackTicket(
+        movedCard.ticketId,
+        api.patch(`/moderator/activity/ticket/${movedCard.ticketId}`, {
+          boardList: toBoardList,
+        }),
+      ).catch(() => {
+        setActivityBoards((boards) =>
+          placeTicket(boards, item.cardData, originalPosition),
+        );
+        toast.error("Couldn't move the ticket. Please try again.");
       });
     },
-    [crtModerator],
+    [activityBoards, crtModerator, trackTicket],
   );
+
+  const showPreviewError = () =>
+    toast.error("Couldn't open the ticket. Please try again.");
 
   const onCardOpen = (cardData: ModeratorActivity) => {
     if (cardData.ticketLabel === CardLabels.ARGUMENT) {
-      fetchArgument(cardData.debateId, cardData.argumentId).then(
-        (arg: ModeratorActivityArgument) => {
+      fetchArgument(cardData.debateId, cardData.argumentId)
+        .then((arg: ModeratorActivityArgument) => {
           dispatch(setActivityPreviewedCardArgument({ ...cardData, ...arg }));
-        },
-      );
+        })
+        .catch(showPreviewError);
     } else if (cardData.ticketLabel === CardLabels.DEBATE) {
-      fetchDebateByTicketId(cardData.ticketId).then((debate) => {
-        dispatch(setActivityPreviewedCardDebate({ ...cardData, ...debate }));
-      });
+      fetchDebateByTicketId(cardData.ticketId)
+        .then((debate) => {
+          dispatch(setActivityPreviewedCardDebate({ ...cardData, ...debate }));
+        })
+        .catch(showPreviewError);
     }
   };
 
@@ -107,12 +139,16 @@ function Activity() {
             argumentTitle: card.ticketTitle,
           });
 
-    approveTicketPromise.then((r) => {
-      toast.success(r.message);
-      setActivityBoards((boards) =>
-        placeTicket(boards, { ...card, boardList: BoardLists.ACCEPTED }),
+    trackTicket(card.ticketId, approveTicketPromise)
+      .then((r) => {
+        toast.success(r.message);
+        setActivityBoards((boards) =>
+          placeTicket(boards, { ...card, boardList: BoardLists.ACCEPTED }),
+        );
+      })
+      .catch(() =>
+        toast.error("Couldn't approve the ticket. Please try again."),
       );
-    });
   };
 
   return (
@@ -135,6 +171,7 @@ function Activity() {
                     cardData={c}
                     boardList={b.boardList}
                     crtUser={crtModerator}
+                    isBusy={busyTicketIds.includes(c.ticketId)}
                     onOpen={onCardOpen}
                     onApprove={onApproveTicket}
                   />

@@ -43,6 +43,7 @@ const renderCard = (cardData: ModeratorActivityArgument) => {
           cardData={cardData}
           boardList={cardData.boardList}
           crtUser={moderator}
+          isBusy={false}
           onOpen={onOpen}
           onApprove={onApprove}
         />

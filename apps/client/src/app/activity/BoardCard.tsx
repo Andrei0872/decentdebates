@@ -22,12 +22,13 @@ interface Props {
   cardData: ModeratorActivity;
   boardList: BoardLists;
   crtUser: User;
+  isBusy: boolean;
   onOpen: (cardData: ModeratorActivity) => void;
   onApprove: (cardData: ModeratorActivity) => void;
 }
 
 export function BoardCard(props: Props) {
-  const { cardData, boardList, crtUser, onOpen, onApprove } = props;
+  const { cardData, boardList, crtUser, isBusy, onOpen, onApprove } = props;
 
   const isOwnTicket = cardData.moderatorId === crtUser?.id;
   const isTicketAvailable = cardData.moderatorId === null;
@@ -37,10 +38,10 @@ export function BoardCard(props: Props) {
     () => ({
       type: CARD_ITEM_TYPE,
       item: (): DragItem => ({ cardData, fromBoardList: boardList }),
-      canDrag: hasRightsOnTicket,
+      canDrag: hasRightsOnTicket && !isBusy,
       collect: (monitor) => ({ isDragging: monitor.isDragging() }),
     }),
-    [cardData, boardList, hasRightsOnTicket],
+    [cardData, boardList, hasRightsOnTicket, isBusy],
   );
 
   const detail =
@@ -69,6 +70,7 @@ export function BoardCard(props: Props) {
                 {
                   label: "Approve ticket",
                   icon: <CircleCheck aria-hidden size={18} />,
+                  disabled: isBusy,
                   onSelect: () => onApprove(cardData),
                   testId: "approve-ticket",
                 },
