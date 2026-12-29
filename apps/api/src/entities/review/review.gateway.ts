@@ -84,7 +84,7 @@ export class ReviewGateway
   async handleConnection(socket: Socket, ..._args: any[]) {
     try {
       const user = await this.reviewService.getUserFromSocket(socket);
-      this.addUserToRoom(socket, user);
+      await this.addUserToRoom(socket, user);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : String(err);
       this.logger.error(errorMessage);
@@ -93,9 +93,9 @@ export class ReviewGateway
     }
   }
 
-  handleDisconnect(socket: Socket) {
+  async handleDisconnect(socket: Socket) {
     try {
-      this.removeUserFromRoom(socket);
+      await this.removeUserFromRoom(socket);
     } catch (err) {
       this.logger.error(err instanceof Error ? err.message : String(err));
     }
@@ -153,7 +153,7 @@ export class ReviewGateway
         data: { insertedComment },
       };
     } catch (err) {
-      this.removeUserFromRoom(
+      await this.removeUserFromRoom(
         socket,
         err instanceof Error ? err.message : String(err),
       );
@@ -185,7 +185,7 @@ export class ReviewGateway
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : String(err);
       this.logger.error(errorMessage);
-      this.removeUserFromRoom(socket, errorMessage);
+      await this.removeUserFromRoom(socket, errorMessage);
     }
   }
 
@@ -242,7 +242,7 @@ export class ReviewGateway
         data: { insertedComment },
       };
     } catch (err) {
-      this.removeUserFromRoom(
+      await this.removeUserFromRoom(
         socket,
         err instanceof Error ? err.message : String(err),
       );
@@ -274,7 +274,7 @@ export class ReviewGateway
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : String(err);
       this.logger.error(errorMessage);
-      this.removeUserFromRoom(socket, errorMessage);
+      await this.removeUserFromRoom(socket, errorMessage);
     }
   }
 
@@ -332,7 +332,7 @@ export class ReviewGateway
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : String(err);
       this.logger.error(errorMessage);
-      this.removeUserFromRoom(socket, errorMessage);
+      await this.removeUserFromRoom(socket, errorMessage);
     }
   }
 
@@ -387,20 +387,20 @@ export class ReviewGateway
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : String(err);
       this.logger.error(errorMessage);
-      this.removeUserFromRoom(socket, errorMessage);
+      await this.removeUserFromRoom(socket, errorMessage);
     }
   }
 
-  private addUserToRoom(socket: Socket, user: UserCookieData) {
+  private async addUserToRoom(socket: Socket, user: UserCookieData) {
     socket.data.user = user;
 
     const roomIdentifier = this.getRoomIdentifier(socket);
-    socket.join(roomIdentifier);
+    await socket.join(roomIdentifier);
   }
 
-  private removeUserFromRoom(socket: Socket, errorMessage = null) {
+  private async removeUserFromRoom(socket: Socket, errorMessage = null) {
     const roomIdentifier = this.getRoomIdentifier(socket);
-    socket.leave(roomIdentifier);
+    await socket.leave(roomIdentifier);
 
     if (errorMessage) {
       socket.emit("error", { reason: errorMessage });

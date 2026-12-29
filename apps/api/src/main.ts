@@ -39,4 +39,4 @@ async function bootstrap() {
     logger.log(`Server up & running on PORT ${PORT}`);
   }
 }
-bootstrap();
+void bootstrap();

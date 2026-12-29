@@ -1,7 +1,7 @@
 import { ApiTags } from "@nestjs/swagger";
 import { Controller, Get, HttpStatus, Req, Res } from "@nestjs/common";
 import { Request, Response } from "express";
-import { forkJoin, from, map, mergeAll, reduce } from "rxjs";
+import { forkJoin, from, map, mergeAll, toArray } from "rxjs";
 import { UserCookieData } from "./user.model";
 import { UserService } from "./user.service";
 
@@ -34,7 +34,7 @@ export class UserController {
     ]).pipe(
       mergeAll(),
       mergeAll(),
-      reduce((acc, crt) => [...acc, crt], []),
+      toArray(),
       map((r) => res.status(HttpStatus.OK).json({ data: r })),
     );
   }

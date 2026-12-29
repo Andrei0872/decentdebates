@@ -8,7 +8,7 @@
     "dev": "nest start --watch",
     "build": "nest build",
     "start:prod": "NODE_ENV=production node --require ./dist/instrumentation dist/main",
-    "lint": "eslint \"src/**/*.ts\" --max-warnings 0",
+    "lint": "eslint \"{src,test}/**/*.ts\" --max-warnings 0",
     "lint:fix": "eslint \"src/**/*.ts\" --fix",
     "format": "prettier --check \"src/**/*.ts\"",
     "format:fix": "prettier --write \"src/**/*.ts\"",
