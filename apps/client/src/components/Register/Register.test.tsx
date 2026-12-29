@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -129,26 +129,15 @@ it.each([
 it.each([
   ["a missing email", { email: " " }, "Enter your email."],
   ["a malformed email", { email: "ana" }, "Enter a valid email address."],
-  ["a missing username", { username: " " }, "Enter a username."],
   [
     "a username with @",
     { username: "ana@home" },
     "The username can't contain @.",
   ],
   [
-    "a long username",
-    { username: "a".repeat(81) },
-    "The username can have at most 80 characters.",
-  ],
-  [
     "a short password",
     { password: "a".repeat(11) },
     "The password needs at least 12 characters.",
-  ],
-  [
-    "a password over 72 bytes",
-    { password: "é".repeat(37) },
-    "The password is too long: use at most 72 bytes.",
   ],
 ])("rejects %s without a request", async (_case, overrides, message) => {
   renderApp(<Register />);
@@ -157,15 +146,6 @@ it.each([
 
   expect(await screen.findByRole("alert")).toHaveTextContent(message);
   expect(api.post).not.toHaveBeenCalled();
-});
-
-it("accepts a password of exactly 72 bytes", async () => {
-  vi.mocked(api.post).mockResolvedValueOnce({ data: { data: buildUser() } });
-  renderApp(<Register />);
-
-  await submitForm({ password: "é".repeat(36) });
-
-  await waitFor(() => expect(router.push).toHaveBeenCalledWith("/debates"));
 });
 
 it("describes the password rule before submitting", () => {

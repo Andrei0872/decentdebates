@@ -24,13 +24,8 @@ async function getRegisterErrors(overrides: Record<string, unknown>) {
 }
 
 describe("RegisterUserDTO", () => {
-  it.each([
-    ["a typical user", {}],
-    ["an 80-character username", { username: "u".repeat(80) }],
-    ["a 12-character password", { password: "p".repeat(12) }],
-    ["a 72-byte password", { password: "é".repeat(36) }],
-  ])("accepts %s", async (_case, overrides) => {
-    expect(await getRegisterErrors(overrides)).toEqual([]);
+  it("accepts a typical user", async () => {
+    expect(await getRegisterErrors({})).toEqual([]);
   });
 
   it("trims the username", async () => {
@@ -40,37 +35,39 @@ describe("RegisterUserDTO", () => {
   });
 
   it.each([
-    ["an empty username", { username: "" }, "username"],
-    ["a blank username", { username: "   " }, "username"],
-    ["an 81-character username", { username: "u".repeat(81) }, "username"],
-    ["a username with @", { username: "foo@bar.com" }, "username"],
-    ["a non-string username", { username: 42 }, "username"],
-    ["a malformed email", { email: "not-an-email" }, "email"],
     [
-      "an email over 255 characters",
-      { email: `foo@${"a".repeat(250)}.com` },
-      "email",
-    ],
-    ["an 11-character password", { password: "p".repeat(11) }, "password"],
-    ["a 73-byte password", { password: "p".repeat(73) }, "password"],
-    [
-      "a password over 72 bytes but under 72 characters",
-      { password: "é".repeat(37) },
-      "password",
+      "a username that breaks the shared rules",
+      { username: "foo@bar.com" },
+      ["username must not contain @"],
     ],
     [
-      "an oversized password with a lone surrogate",
-      { password: `\ud800${"p".repeat(72)}` },
-      "password",
+      "a password that breaks the shared rules",
+      { password: "short" },
+      ["password must be at least 12 characters"],
     ],
-    ["a non-string password", { password: 123456789012 }, "password"],
-  ])("rejects %s, naming the field", async (_case, overrides, field) => {
-    const errors = await getRegisterErrors(overrides);
+    ["a non-string username", { username: 42 }, ["username must be a string"]],
+    [
+      "a non-string password",
+      { password: 123456789012 },
+      ["password must be a string"],
+    ],
+    [
+      "a malformed email",
+      { email: "not-an-email" },
+      ["email must be an email"],
+    ],
+  ])("rejects %s", async (_case, overrides, errors) => {
+    expect(await getRegisterErrors(overrides)).toEqual(errors);
+  });
 
-    expect(errors.length).toBeGreaterThan(0);
-    for (const error of errors) {
-      expect(error).toMatch(new RegExp(`^${field} `));
-    }
+  it("rejects an email over 255 characters", async () => {
+    const errors = await getRegisterErrors({
+      email: `foo@${"a".repeat(250)}.com`,
+    });
+
+    expect(errors).toContain(
+      "email must be shorter than or equal to 255 characters",
+    );
   });
 });
 

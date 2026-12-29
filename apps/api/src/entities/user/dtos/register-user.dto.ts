@@ -1,18 +1,15 @@
-import { Transform } from "class-transformer";
 import {
-  IsEmail,
-  IsNotEmpty,
-  IsString,
-  MaxLength,
-  MinLength,
-  NotContains,
-} from "class-validator";
-import { MaxByteLength } from "./max-byte-length.decorator";
+  PASSWORD_MAX_BYTES,
+  PASSWORD_MIN_LENGTH,
+  USERNAME_MAX_LENGTH,
+  validatePassword,
+  validateUsername,
+} from "@decentdebates/shared-types";
+import { Transform } from "class-transformer";
+import { IsEmail, IsString, MaxLength } from "class-validator";
+import { SatisfiesRule } from "./satisfies-rule.decorator";
 
-const USERNAME_MAX_LENGTH = 80;
 const EMAIL_MAX_LENGTH = 255;
-const PASSWORD_MIN_LENGTH = 12;
-const BCRYPT_MAX_BYTES = 72;
 
 export class RegisterUserDTO {
   @IsEmail()
@@ -21,13 +18,17 @@ export class RegisterUserDTO {
 
   @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
   @IsString()
-  @IsNotEmpty()
-  @MaxLength(USERNAME_MAX_LENGTH)
-  @NotContains("@", { message: "username must not contain @" })
+  @SatisfiesRule("username", validateUsername, {
+    REQUIRED: "username should not be empty",
+    TOO_LONG: `username must be at most ${USERNAME_MAX_LENGTH} characters`,
+    CONTAINS_AT: "username must not contain @",
+  })
   username: string;
 
   @IsString()
-  @MinLength(PASSWORD_MIN_LENGTH)
-  @MaxByteLength(BCRYPT_MAX_BYTES)
+  @SatisfiesRule("password", validatePassword, {
+    TOO_SHORT: `password must be at least ${PASSWORD_MIN_LENGTH} characters`,
+    TOO_LONG: `password must be at most ${PASSWORD_MAX_BYTES} bytes`,
+  })
   password: string;
 }

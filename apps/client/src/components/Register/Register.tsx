@@ -1,3 +1,12 @@
+import {
+  PASSWORD_MAX_BYTES,
+  PASSWORD_MIN_LENGTH,
+  type PasswordError,
+  USERNAME_MAX_LENGTH,
+  type UsernameError,
+  validatePassword,
+  validateUsername,
+} from "@decentdebates/shared-types";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/Button/Button";
@@ -13,25 +22,25 @@ import formStyles from "../shared/form.module.scss";
 import { TextField } from "../ui/TextField/TextField";
 import styles from "./Register.module.scss";
 
-const MAX_USERNAME_LENGTH = 80;
-const MIN_PASSWORD_LENGTH = 12;
-const MAX_PASSWORD_BYTES = 72;
-
-const validateUsername = (username: string) => {
-  if (!username.trim()) {
-    return "Enter a username.";
-  }
-  return !username.includes("@") || "The username can't contain @.";
+const USERNAME_MESSAGES: Record<UsernameError, string> = {
+  REQUIRED: "Enter a username.",
+  TOO_LONG: `The username can have at most ${USERNAME_MAX_LENGTH} characters.`,
+  CONTAINS_AT: "The username can't contain @.",
 };
 
-const validatePassword = (password: string) => {
-  if (Array.from(password).length < MIN_PASSWORD_LENGTH) {
-    return `The password needs at least ${MIN_PASSWORD_LENGTH} characters.`;
-  }
-  return (
-    new TextEncoder().encode(password).length <= MAX_PASSWORD_BYTES ||
-    `The password is too long: use at most ${MAX_PASSWORD_BYTES} bytes.`
-  );
+const PASSWORD_MESSAGES: Record<PasswordError, string> = {
+  TOO_SHORT: `The password needs at least ${PASSWORD_MIN_LENGTH} characters.`,
+  TOO_LONG: `The password is too long: use at most ${PASSWORD_MAX_BYTES} bytes.`,
+};
+
+const checkUsername = (username: string) => {
+  const error = validateUsername(username);
+  return error === null || USERNAME_MESSAGES[error];
+};
+
+const checkPassword = (password: string) => {
+  const error = validatePassword(password);
+  return error === null || PASSWORD_MESSAGES[error];
 };
 
 function Register() {
@@ -79,21 +88,15 @@ function Register() {
         autoComplete="username"
         autoCapitalize="none"
         error={errors.username?.message}
-        {...register("username", {
-          validate: validateUsername,
-          maxLength: {
-            value: MAX_USERNAME_LENGTH,
-            message: `The username can have at most ${MAX_USERNAME_LENGTH} characters.`,
-          },
-        })}
+        {...register("username", { validate: checkUsername })}
       />
       <TextField
         label="Password"
         type="password"
         autoComplete="new-password"
-        hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}
+        hint={`At least ${PASSWORD_MIN_LENGTH} characters.`}
         error={errors.password?.message}
-        {...register("password", { validate: validatePassword })}
+        {...register("password", { validate: checkPassword })}
       />
       {errors.root ? <ErrorMessage>{errors.root.message}</ErrorMessage> : null}
       <Button
