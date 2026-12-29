@@ -5,10 +5,12 @@ import {
   setCurrentUser,
   UserRoles,
 } from "@/store/slices/user.slice";
+import { toast } from "@/components/ui/Toast/toast";
+import { logout } from "@/utils/api/auth";
 import { useAppDispatch, useAppSelector } from "@/utils/hooks/store";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import NotificationWidget from "../Notification/NotificationWidget";
 import navStyles from "./Navbar.module.scss";
 
@@ -102,9 +104,22 @@ function Navbar() {
 
   const router = useRouter();
 
-  const logoutOrLogIn = () => {
-    dispatch(setCurrentUser(null));
-    router.push("/");
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const openLoginPage = () => router.push("/");
+
+  const logOut = async () => {
+    setIsLoggingOut(true);
+
+    try {
+      await logout();
+      dispatch(setCurrentUser(null));
+      openLoginPage();
+    } catch {
+      toast.error("Could not log you out. Please try again.");
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   const navbarItemsKey = user?.role ?? UNAUTHENTICATED_USER_KEY;
@@ -116,7 +131,8 @@ function Navbar() {
           <button
             type="button"
             className={navStyles.navbarLink}
-            onClick={logoutOrLogIn}
+            onClick={() => (user ? void logOut() : openLoginPage())}
+            disabled={isLoggingOut}
           >
             {user ? "Log out" : "Log in"}
           </button>
