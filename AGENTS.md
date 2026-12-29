@@ -47,7 +47,7 @@ pnpm format:fix
 
 # Seed the database
 pnpm run seed
-pnpm run seed:file -- 03_debates.js   # run a single seed file
+pnpm run seed:file 03_debates.js   # run a single seed file
 
 # Reset the DB (wipes volumes, restarts Postgres, runs migrations)
 pnpm run db:reset
