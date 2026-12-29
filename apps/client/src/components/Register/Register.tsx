@@ -1,11 +1,11 @@
 import { setCurrentUser } from "@/store/slices/user.slice";
 import { api } from "@/utils/api";
 import { useAppDispatch } from "@/utils/hooks/store";
-import { useRouter } from "next/router";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import formStyles from "@/styles/shared/form.module.scss";
 import styles from "./Register.module.scss";
-import Input from "../Input/Input";
+import { TextField } from "../ui/TextField/TextField";
 import buttonStyles from "@/styles/shared/button.module.scss";
 
 export interface RegisterData {
@@ -31,31 +31,32 @@ function Register() {
   };
 
   return (
-    <div className={formStyles.container}>
-      <h2 className={styles.title}>Register</h2>
-
-      <form className={formStyles.form} onSubmit={handleSubmit(onSubmit)}>
-        <Input
-          inputProps={{ type: "email", placeholder: "Email" }}
-          register={register("email")}
-        />
-        <Input
-          inputProps={{ placeholder: "Username" }}
-          register={register("username")}
-        />
-        <Input
-          inputProps={{ type: "password", placeholder: "Password" }}
-          register={register("password")}
-        />
-
-        <button
-          className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.outlined}`}
-          type="submit"
-        >
-          Submit
-        </button>
-      </form>
-    </div>
+    <form className={formStyles.form} onSubmit={handleSubmit(onSubmit)}>
+      <TextField
+        label="Email"
+        type="email"
+        autoComplete="email"
+        {...register("email")}
+      />
+      <TextField
+        label="Username"
+        autoComplete="username"
+        autoCapitalize="none"
+        {...register("username")}
+      />
+      <TextField
+        label="Password"
+        type="password"
+        autoComplete="new-password"
+        {...register("password")}
+      />
+      <button
+        className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.contained} ${styles.submit}`}
+        type="submit"
+      >
+        Register
+      </button>
+    </form>
   );
 }
 

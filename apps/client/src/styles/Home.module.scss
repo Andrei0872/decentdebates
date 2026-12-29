@@ -1,24 +1,20 @@
 .container {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.form {
-  width: calc(20vw + 10rem);
+  max-width: 24rem;
   margin-inline: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1rem;
 }
 
 .toggler {
+  padding: var(--space-1) 0;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-link);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
   cursor: pointer;
-  color: var(--cl-secondary);
-}
 
-.header {
-  color: var(--cl-secondary-shade-1);
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
 }

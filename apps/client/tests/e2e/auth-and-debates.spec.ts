@@ -3,10 +3,10 @@ import { expect, test } from "@playwright/test";
 test("login, browse debates, open a debate", async ({ page }) => {
   await page.goto("/");
   await page
-    .getByPlaceholder("Email or username")
+    .getByLabel("Email or username")
     .fill(process.env.E2E_USERNAME ?? "");
-  await page.getByPlaceholder("Password").fill(process.env.E2E_PASSWORD ?? "");
-  await page.getByRole("button", { name: "Submit" }).click();
+  await page.getByLabel("Password").fill(process.env.E2E_PASSWORD ?? "");
+  await page.getByRole("main").getByRole("button", { name: "Log in" }).click();
 
   await page.waitForURL("**/debates");
 
@@ -18,7 +18,7 @@ test("login, browse debates, open a debate", async ({ page }) => {
   )?.trim();
   expect(title, "first debate card should render a title").toBeTruthy();
 
-  await firstDebate.click();
+  await firstDebate.getByRole("link").click();
 
   await page.waitForURL(/\/debates\/\d+/);
   await expect(page.getByTestId("debate-title")).toHaveText(title!);

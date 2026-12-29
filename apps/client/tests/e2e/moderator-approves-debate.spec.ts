@@ -105,9 +105,9 @@ test("moderator approves an in-review debate and it appears on /debates", async 
   page,
 }) => {
   await page.goto("/");
-  await page.getByPlaceholder("Email or username").fill(MODERATOR_USERNAME);
-  await page.getByPlaceholder("Password").fill(MODERATOR_PASSWORD);
-  await page.getByRole("button", { name: "Submit" }).click();
+  await page.getByLabel("Email or username").fill(MODERATOR_USERNAME);
+  await page.getByLabel("Password").fill(MODERATOR_PASSWORD);
+  await page.getByRole("main").getByRole("button", { name: "Log in" }).click();
 
   await page.waitForURL("**/activity");
 
