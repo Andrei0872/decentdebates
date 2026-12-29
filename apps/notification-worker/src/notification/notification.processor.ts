@@ -88,16 +88,11 @@ export class NotificationProcessor extends WorkerHost {
       from "user" u
       where u.role = 'MODERATOR'
     `;
-    const client = await this.pool.connect();
-    try {
-      await client.query(sql, [
-        data.title,
-        data.content,
-        data.notificationEvent,
-      ]);
-    } finally {
-      client.release();
-    }
+    await this.pool.query(sql, [
+      data.title,
+      data.content,
+      data.notificationEvent,
+    ]);
   }
 
   private async insertForRecipient(
@@ -107,17 +102,12 @@ export class NotificationProcessor extends WorkerHost {
       insert into notification(title, content, recipient_id, event, is_read)
       values ($1, $2, $3, $4::notification_event, false)
     `;
-    const client = await this.pool.connect();
-    try {
-      await client.query(sql, [
-        data.title,
-        data.content,
-        data.recipientId,
-        data.notificationEvent,
-      ]);
-    } finally {
-      client.release();
-    }
+    await this.pool.query(sql, [
+      data.title,
+      data.content,
+      data.recipientId,
+      data.notificationEvent,
+    ]);
   }
 }
 

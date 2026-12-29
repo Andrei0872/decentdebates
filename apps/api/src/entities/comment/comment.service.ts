@@ -53,9 +53,8 @@ export class CommentService {
       commentData.commenterId,
     ];
 
-    const client = await this.pool.connect();
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
       if (!res.rowCount) {
         throw new EntityNotFoundError("ticket");
       }
@@ -64,8 +63,6 @@ export class CommentService {
     } catch (err) {
       this.logError(err);
       throw err;
-    } finally {
-      client.release();
     }
   }
 
@@ -91,17 +88,13 @@ export class CommentService {
     `;
     const values = [ticketId, user.id, user.id];
 
-    const client = await this.pool.connect();
-
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
 
       return res.rows;
     } catch (err) {
       this.logError(err);
       throw new Error("An error occurred while fetching the comments.");
-    } finally {
-      client.release();
     }
   }
 
@@ -115,16 +108,12 @@ export class CommentService {
     `;
     const values = [commentData.content, commentData.commentId, user.id];
 
-    const client = await this.pool.connect();
-
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
       return res;
     } catch (err) {
       this.logError(err);
       throw new Error("An error occurred while fetching the comments.");
-    } finally {
-      client.release();
     }
   }
 
@@ -163,9 +152,8 @@ export class CommentService {
       commentData.commenterId,
     ];
 
-    const client = await this.pool.connect();
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
       if (!res.rowCount) {
         throw new EntityNotFoundError("ticket");
       }
@@ -174,8 +162,6 @@ export class CommentService {
     } catch (err) {
       this.logError(err);
       throw err;
-    } finally {
-      client.release();
     }
   }
 }

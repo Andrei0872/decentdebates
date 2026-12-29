@@ -4,7 +4,7 @@ import { useAppDispatch } from "@/utils/hooks/store";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import formStyles from "@/styles/shared/form.module.scss";
-import Input from "../Input/Input";
+import { TextField } from "../ui/TextField/TextField";
 import buttonStyles from "@/styles/shared/button.module.scss";
 import styles from "./Login.module.scss";
 
@@ -17,17 +17,8 @@ function Login() {
   const { register, handleSubmit } = useForm<LoginData>();
 
   const dispatch = useAppDispatch();
-  // const user = useAppSelector(selectCurrentUser);
 
   const router = useRouter();
-
-  // TODO: solve this.
-  // useEffect(() => {
-  //   if (!!user) {
-  //     router.back();
-  //     return;
-  //   }
-  // }, [router, user]);
 
   const onSubmit = (data: LoginData) => {
     api
@@ -53,27 +44,26 @@ function Login() {
   };
 
   return (
-    <div className={formStyles.container}>
-      <h2 className={styles.title}>Login</h2>
-
-      <form className={formStyles.form} onSubmit={handleSubmit(onSubmit)}>
-        <Input
-          inputProps={{ placeholder: "Email or username" }}
-          register={register("emailOrUsername")}
-        />
-        <Input
-          inputProps={{ type: "password", placeholder: "Password" }}
-          register={register("password")}
-        />
-
-        <button
-          className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.outlined}`}
-          type="submit"
-        >
-          Submit
-        </button>
-      </form>
-    </div>
+    <form className={formStyles.form} onSubmit={handleSubmit(onSubmit)}>
+      <TextField
+        label="Email or username"
+        autoComplete="username"
+        autoCapitalize="none"
+        {...register("emailOrUsername")}
+      />
+      <TextField
+        label="Password"
+        type="password"
+        autoComplete="current-password"
+        {...register("password")}
+      />
+      <button
+        className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.contained} ${styles.submit}`}
+        type="submit"
+      >
+        Log in
+      </button>
+    </form>
   );
 }
 

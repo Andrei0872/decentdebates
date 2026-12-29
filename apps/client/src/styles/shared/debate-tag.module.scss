@@ -1,7 +1,8 @@
 .debateTag {
-  background: var(--cl-secondary-tint-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: 99px;
+  background: var(--color-line);
+  color: var(--color-text);
+  font-size: var(--text-sm);
   line-height: 1;
-  padding: 2px 5px;
-  border-radius: 4px;
-  font-weight: bold;
 }

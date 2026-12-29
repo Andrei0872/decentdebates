@@ -68,15 +68,12 @@ export class NotificationService implements OnModuleInit, OnModuleDestroy {
     `;
     const values = [user.id];
 
-    const client = await this.pool.connect();
     try {
-      const res = await client.query(sqlStl, values);
+      const res = await this.pool.query(sqlStl, values);
       return res.rows;
     } catch (err) {
       this.logError(err);
       throw err;
-    } finally {
-      client.release();
     }
   }
 
@@ -88,15 +85,12 @@ export class NotificationService implements OnModuleInit, OnModuleDestroy {
     `;
     const values = [user.id];
 
-    const client = await this.pool.connect();
     try {
-      const res = await client.query(sqlStl, values);
+      const res = await this.pool.query(sqlStl, values);
       return res.rows[0].unreadCount;
     } catch (err) {
       this.logError(err);
       throw err;
-    } finally {
-      client.release();
     }
   }
 
@@ -108,17 +102,14 @@ export class NotificationService implements OnModuleInit, OnModuleDestroy {
     `;
     const values = [notifIds];
 
-    const client = await this.pool.connect();
     try {
-      const res = await client.query(sqlStl, values);
+      const res = await this.pool.query(sqlStl, values);
       if (!res.rowCount) {
         throw new Error("No notifications updated.");
       }
     } catch (err) {
       this.logError(err);
       throw err;
-    } finally {
-      client.release();
     }
   }
 }

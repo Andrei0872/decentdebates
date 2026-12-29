@@ -106,3 +106,7 @@ export async function queryOne<T = Record<string, unknown>>(
     await pool.end();
   }
 }
+
+export function countCheckedOutConnections(pool: Pool) {
+  return pool.totalCount - pool.idleCount;
+}

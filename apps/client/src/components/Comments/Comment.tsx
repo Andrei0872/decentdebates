@@ -12,21 +12,20 @@ import ExportContentPlugin, {
 } from "../RichEditor/plugins/ExportContentPlugin";
 import RichEditor from "../RichEditor/RichEditor";
 import styles from "./Comment.module.scss";
-import { $getRoot, LexicalEditor } from "lexical";
+import { $getRoot, LexicalEditor, SKIP_DOM_SELECTION_TAG } from "lexical";
 import richEditorStyles from "../RichEditor/RichEditor.module.scss";
 
 interface Props {
   commentData?: IComment;
   isEditable?: boolean;
-
-  renderHeader?: () => ReactNode;
+  isOwn?: boolean;
+  label?: string;
+  actions?: ReactNode;
 }
 
 function CommentPlaceholder() {
   return (
-    <div className={`${richEditorStyles.placeholder} ${styles.placeholder}`}>
-      Add your comment here...
-    </div>
+    <div className={richEditorStyles.placeholder}>Add your comment here...</div>
   );
 }
 
@@ -37,10 +36,9 @@ export interface CommentRef {
 }
 
 function Comment(props: Props, ref: ForwardedRef<CommentRef>) {
-  const { commentData } = props;
+  const { commentData, isOwn, label, actions } = props;
 
   const isEditable = !!props.isEditable;
-  const shouldDisplayHeader = !!props.renderHeader;
 
   const exportEditorContentRef = useRef<ExportContentRefData>(null);
 
@@ -68,9 +66,16 @@ function Comment(props: Props, ref: ForwardedRef<CommentRef>) {
       return;
     }
 
-    editor.update(() => {
-      $getRoot().clear();
-    });
+    const isFocused = !!editor
+      .getRootElement()
+      ?.contains(document.activeElement);
+
+    editor.update(
+      () => {
+        $getRoot().clear();
+      },
+      { tag: isFocused ? undefined : SKIP_DOM_SELECTION_TAG },
+    );
   };
 
   const getEditor = () => {
@@ -89,24 +94,35 @@ function Comment(props: Props, ref: ForwardedRef<CommentRef>) {
   );
 
   return (
-    <div className={styles.container}>
-      {shouldDisplayHeader ? (
-        <div className={styles.header}>{props.renderHeader?.()}</div>
+    <div>
+      {commentData && !isEditable ? (
+        <div className={styles.header}>
+          <div className={styles.meta}>
+            <span className={styles.author}>
+              {commentData.commenterUsername}
+              {isOwn ? " (you)" : ""}
+            </span>
+            <time dateTime={commentData.createdAt}>
+              {commentData.createdAt}
+            </time>
+            <span>Edited</span>
+          </div>
+          {actions}
+        </div>
       ) : null}
 
-      <div className={styles.body}>
-        <RichEditor
-          placeholder={<CommentPlaceholder />}
-          containerClassName={styles.commentEditorContainer}
-          configOptions={{
-            editable: isEditable,
-            editorState: commentData?.content,
-          }}
-          additionalPlugins={
-            <ExportContentPlugin ref={exportEditorContentRef} />
-          }
-        />
-      </div>
+      {isEditable && label ? <p className={styles.label}>{label}</p> : null}
+
+      <RichEditor
+        placeholder={<CommentPlaceholder />}
+        label={label}
+        containerClassName={isEditable ? undefined : styles.readOnly}
+        configOptions={{
+          editable: isEditable,
+          editorState: commentData?.content,
+        }}
+        additionalPlugins={<ExportContentPlugin ref={exportEditorContentRef} />}
+      />
     </div>
   );
 }

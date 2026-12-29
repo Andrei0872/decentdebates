@@ -1,228 +1,257 @@
+"use client";
+
 import { Tag } from "@/types/tag";
-import styles from "./Tags.module.scss";
-import { ItemPredicate, ItemRenderer, MultiSelect2 } from "@blueprintjs/select";
-import { MenuItem } from "@blueprintjs/core";
-import React, {
-  ForwardedRef,
+import { Combobox } from "@base-ui/react/combobox";
+import { Check, Plus, X } from "lucide-react";
+import {
+  forwardRef,
   KeyboardEvent,
-  ReactNode,
+  useId,
   useImperativeHandle,
   useMemo,
   useState,
 } from "react";
+import styles from "./Tags.module.scss";
 
 interface Props {
   debateTags: Tag[];
   canCreateTags?: boolean;
+  label?: string;
 }
 
 export interface TagsRef {
   getSelectedTags: () => { tags: Tag[]; createdTags: string[] };
 }
 
-function Tags(props: Props, ref: ForwardedRef<TagsRef>) {
-  const { debateTags: tags } = props;
-  const canCreateTags = props.canCreateTags === true;
+type Option =
+  | { kind: "existing"; name: string; tag: Tag }
+  | { kind: "created"; name: string }
+  | { kind: "create"; name: string };
 
-  const [selectedTagsIds, setSelectedTagsIds] = useState<number[]>([]);
-  const [debateTags, setDebateTags] = useState(tags);
-  const [createdTagsIds, setCreatedTagsIds] = useState<{
-    [k: number]: boolean;
-  }>({});
+const normalize = (text: string) => text.trim().toLowerCase();
 
-  const getSelectedTags = () => {
-    const existingSelectedTags = selectedTagsIds
-      .filter((tId) => !createdTagsIds[tId])
-      .map((tId) => debateTags.find((dt) => dt.id === tId)!);
+const getOptionText = (option: Option) =>
+  option.kind === "create" ? `Create "${option.name}"` : option.name;
 
-    const createdTagsNames = selectedTagsIds
-      .filter((tId) => !!createdTagsIds[tId])
-      .map((tId) => debateTags.find((dt) => dt.id === tId)!.name);
+const describeChange = (previous: Option[], next: Option[]) => {
+  const added = next.find((option) => !previous.includes(option));
+  if (added) {
+    return added.kind === "created"
+      ? `Added new tag ${added.name}`
+      : `Added ${added.name}`;
+  }
+  if (!next.length) {
+    return "All tags removed";
+  }
+  const removed = previous.find((option) => !next.includes(option));
+  return removed ? `Removed ${removed.name}` : "";
+};
 
-    return {
-      tags: existingSelectedTags,
-      createdTags: createdTagsNames,
-    };
-  };
+const Tags = forwardRef<TagsRef, Props>(function Tags(
+  { debateTags, canCreateTags = false, label = "Tags" },
+  ref,
+) {
+  const inputId = useId();
+  const removeHintId = useId();
+  const [existingOptions] = useState<Option[]>(() =>
+    debateTags.map((tag) => ({ kind: "existing", name: tag.name, tag })),
+  );
+  const [createdOptions, setCreatedOptions] = useState<Option[]>([]);
+  const [selected, setSelected] = useState<Option[]>([]);
+  const [query, setQuery] = useState("");
+  const [announcement, setAnnouncement] = useState("");
 
-  useImperativeHandle(ref, () => ({
-    getSelectedTags,
-  }));
+  useImperativeHandle(
+    ref,
+    () => ({
+      getSelectedTags: () => ({
+        tags: selected.flatMap((option) =>
+          option.kind === "existing" ? [option.tag] : [],
+        ),
+        createdTags: selected.flatMap((option) =>
+          option.kind === "created" ? [option.name] : [],
+        ),
+      }),
+    }),
+    [selected],
+  );
 
-  const itemRenderer: ItemRenderer<Tag> = (tag, props) => {
-    if (!props.modifiers.matchesPredicate) {
-      return null;
+  const options = useMemo(
+    () => [...existingOptions, ...createdOptions],
+    [existingOptions, createdOptions],
+  );
+
+  const visibleOptions = useMemo(() => {
+    const search = normalize(query);
+    const matches = options.filter((option) =>
+      normalize(option.name).includes(search),
+    );
+    const isKnown = options.some((option) => normalize(option.name) === search);
+    if (!canCreateTags || !search || isKnown) {
+      return matches;
+    }
+    const createOption: Option = { kind: "create", name: query.trim() };
+    return [...matches, createOption];
+  }, [options, query, canCreateTags]);
+
+  const handleValueChange = (
+    value: Option[],
+    details: Combobox.Root.ChangeEventDetails,
+  ) => {
+    if (details.reason === "escape-key") {
+      details.cancel();
+      details.allowPropagation();
+      return;
     }
 
-    return (
-      <MenuItem
-        onClick={props.handleClick}
-        key={tag.id}
-        text={tag.name}
-        selected={isTagSelected(tag)}
-        onFocus={props.handleFocus}
-        ref={props.ref}
-        roleStructure="listoption"
-        shouldDismissPopover={false}
-        className={`${styles.tagItem} ${createdTagsIds[tag.id] ? styles.createdItem : ""}`}
-      />
+    const next = value.map(
+      (option): Option =>
+        option.kind === "create"
+          ? { kind: "created", name: option.name }
+          : option,
     );
+    const newlyCreated = next.filter(
+      (option) => option.kind === "created" && !createdOptions.includes(option),
+    );
+
+    setSelected(next);
+    setAnnouncement(describeChange(selected, next));
+    if (details.reason === "clear-press") {
+      setCreatedOptions([]);
+    } else if (newlyCreated.length) {
+      setCreatedOptions([...createdOptions, ...newlyCreated]);
+    }
+    if (details.reason === "item-press") {
+      setQuery("");
+    }
   };
 
-  const handleItemSelect = (tag: Tag) => {
-    setDebateTags((debateTags) => {
-      const doesTagExist = !!debateTags.find((dt) => dt.id === tag.id);
-      if (doesTagExist) {
-        return debateTags;
-      }
-
-      return [...debateTags, tag];
-    });
-
-    setCreatedTagsIds((createdTagsIds) => {
-      const doesTagExist = !!debateTags.find((dt) => dt.id === tag.id);
-      if (doesTagExist) {
-        return createdTagsIds;
-      }
-
-      return {
-        ...createdTagsIds,
-        [tag.id]: true,
-      };
-    });
-
-    setSelectedTagsIds((selectedTags) => {
-      const isItemSelected = !!selectedTags.find((tId) => tId === tag.id);
-      if (isItemSelected) {
-        return selectedTags.filter((tId) => tId !== tag.id);
-      }
-
-      return [...selectedTags, tag.id];
-    });
-  };
-
-  const tagRenderer = (tag: Tag) => {
-    return tag.name;
-  };
-
-  const deselectTag = (tagIdx: number) => {
-    setSelectedTagsIds((selectedTagsIds) => {
-      return selectedTagsIds.filter((_, idx) => idx !== tagIdx);
-    });
-  };
-
-  const handleTagRemove = (_tag: ReactNode, tagIndex: number) => {
-    deselectTag(tagIndex);
-  };
-
-  const filterTag: ItemPredicate<Tag> = (query, tag) => {
-    const normalizedQuery = query.toLowerCase();
-    const normalizedTagName = tag.name.toLowerCase();
-
-    return normalizedTagName.includes(normalizedQuery);
-  };
-
-  const isTagSelected = (tag: Tag) => {
-    return selectedTagsIds.includes(tag.id);
-  };
-
-  const areTagsEqual = (tag1: Tag, tag2: Tag) => {
-    return tag1.name.toLowerCase() === tag2.name.toLowerCase();
-  };
-
-  const createTag = (query: string): Tag => {
-    return {
-      id: Date.now(),
-      name: query,
-    };
-  };
-
-  const renderCreatedTag = (
-    query: string,
-    active: boolean,
-    handleClick: React.MouseEventHandler<HTMLElement>,
+  const handleOpenChange = (
+    open: boolean,
+    details: Combobox.Root.OpenChangeEventDetails,
   ) => {
-    return (
-      <MenuItem
-        icon="add"
-        text={`Create "${query}"`}
-        roleStructure="listoption"
-        active={active}
-        onClick={handleClick}
-        shouldDismissPopover={false}
-      />
-    );
+    if (!open && details.reason === "item-press") {
+      details.cancel();
+    }
   };
 
-  const handleOnClear = () => {
-    setSelectedTagsIds([]);
-    setCreatedTagsIds({});
-    setDebateTags(props.debateTags);
-  };
-
-  const selectedTags = useMemo(() => {
-    return selectedTagsIds.map(
-      (tId) => debateTags.find((dt) => dt.id === tId)!,
-    );
-  }, [debateTags, selectedTagsIds]);
-
-  const handleKeyDown = (ev: KeyboardEvent<HTMLDivElement>) => {
-    if (ev.key === "Enter") {
-      ev.preventDefault();
+  const preventFormSubmit = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
     }
   };
 
   return (
-    <div
-      className={styles.container}
-      onKeyDown={handleKeyDown}
-      suppressHydrationWarning
+    <Combobox.Root
+      multiple
+      autoHighlight
+      items={options}
+      filteredItems={visibleOptions}
+      itemToStringLabel={getOptionText}
+      value={selected}
+      onValueChange={handleValueChange}
+      inputValue={query}
+      onInputValueChange={setQuery}
+      onOpenChange={handleOpenChange}
     >
-      <MultiSelect2<Tag>
-        items={debateTags}
-        itemRenderer={itemRenderer}
-        selectedItems={selectedTags}
-        onItemSelect={handleItemSelect}
-        tagRenderer={tagRenderer}
-        tagInputProps={{
-          onRemove: handleTagRemove,
-          className: styles.tagInputContainer,
-          tagProps: (_tagElement, index) => {
-            const tag = selectedTags[index];
-            const isTagNew = !!createdTagsIds[tag.id];
+      <div className={styles.field}>
+        <label className={styles.label} htmlFor={inputId}>
+          {label}
+        </label>
+        <Combobox.InputGroup className={styles.control}>
+          <Combobox.Chips
+            className={styles.chips}
+            aria-label={selected.length ? `Selected: ${label}` : undefined}
+          >
+            {selected.map((option) => (
+              <Combobox.Chip
+                key={`${option.kind}-${option.name}`}
+                className={styles.chip}
+                role="group"
+                aria-label={
+                  option.kind === "created"
+                    ? `${option.name}, new tag`
+                    : option.name
+                }
+                aria-describedby={removeHintId}
+              >
+                {option.kind === "created" ? (
+                  <span className={styles.badge}>New</span>
+                ) : null}
+                <span className={styles.name}>{option.name}</span>
+                <Combobox.ChipRemove
+                  className={styles.remove}
+                  aria-label={`Remove ${option.name}`}
+                >
+                  <X aria-hidden size={16} />
+                </Combobox.ChipRemove>
+              </Combobox.Chip>
+            ))}
+            <Combobox.Input
+              id={inputId}
+              className={styles.input}
+              placeholder={selected.length ? undefined : "Search tags…"}
+              aria-description={
+                selected.length
+                  ? `${selected.length} selected. From the start of the input, press Left Arrow to reach the selected tags`
+                  : undefined
+              }
+              onKeyDown={preventFormSubmit}
+            />
+          </Combobox.Chips>
+          <Combobox.Clear
+            className={styles.clear}
+            aria-label="Clear all tags"
+            tabIndex={0}
+          >
+            <X aria-hidden size={20} />
+          </Combobox.Clear>
+          <span id={removeHintId} hidden>
+            Press Backspace or Delete to remove
+          </span>
+          <span className={styles.announcement} role="status">
+            {announcement}
+          </span>
+        </Combobox.InputGroup>
+      </div>
 
-            return {
-              className: `${styles.tag} ${isTagNew ? styles.tagNew : ""}`,
-            };
-          },
-        }}
-        itemPredicate={filterTag}
-        resetOnSelect={true}
-        itemsEqual={areTagsEqual}
-        noResults={
-          <MenuItem
-            disabled={true}
-            text="No results."
-            roleStructure="listoption"
-          />
-        }
-        createNewItemFromQuery={canCreateTags ? createTag : undefined}
-        createNewItemRenderer={canCreateTags ? renderCreatedTag : undefined}
-        onClear={handleOnClear}
-        placeholder="Search tags..."
-        popoverContentProps={{
-          className: styles.tagsPopover,
-        }}
-        popoverProps={{
-          matchTargetWidth: true,
-          minimal: true,
-        }}
-        menuProps={{
-          className: styles.tagsMenu,
-        }}
-      />
-    </div>
+      <Combobox.Portal>
+        <Combobox.Positioner className={styles.positioner} sideOffset={8}>
+          <Combobox.Popup className={styles.popup}>
+            <Combobox.Status className={styles.announcement}>
+              {announcement}
+            </Combobox.Status>
+            <Combobox.Empty>
+              <p className={styles.empty}>No matching tags</p>
+            </Combobox.Empty>
+            <Combobox.List className={styles.list} aria-label={label}>
+              {(option: Option) => (
+                <Combobox.Item
+                  key={`${option.kind}-${option.name}`}
+                  className={styles.item}
+                  value={option}
+                >
+                  <span className={styles.icon} aria-hidden>
+                    {option.kind === "create" ? (
+                      <Plus size={16} />
+                    ) : (
+                      <Combobox.ItemIndicator>
+                        <Check size={16} />
+                      </Combobox.ItemIndicator>
+                    )}
+                  </span>
+                  <span className={styles.name}>{getOptionText(option)}</span>
+                  {option.kind === "created" ? (
+                    <span className={styles.badge}>New</span>
+                  ) : null}
+                </Combobox.Item>
+              )}
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Positioner>
+      </Combobox.Portal>
+    </Combobox.Root>
   );
-}
+});
 
-export default React.forwardRef(Tags);
+export default Tags;

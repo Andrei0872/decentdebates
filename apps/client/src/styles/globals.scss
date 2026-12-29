@@ -1,21 +1,52 @@
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   padding: 0;
   margin: 0;
 }
 
 :root {
-  --cl-primary: #ffeba9;
-  --cl-neutral-1: #f8f1e5;
-  --cl-neutral-2: #2f3131;
-  --cl-neutral-3: #d8dee4;
-  --cl-secondary: #525fb3;
-  --cl-secondary-tint-1: #d0d6ff;
-  --cl-secondary-tint-2: #f1f2f9;
-  --cl-secondary-shade-1: #323a71;
-  --cl-accent-1: #bf5846;
-  --cl-accent-2: #5da368;
-  --cl-accent-3: #f99052;
+  color-scheme: light;
+
+  --color-bg: #eff0f3;
+  --color-surface: #fffffe;
+  --color-text: #0d0d0d;
+  --color-text-muted: #4d4f57;
+  --color-link: var(--color-text);
+  --color-focus: var(--color-text);
+  --color-action: #f4ae7c;
+  --color-action-hover: #ee9d63;
+  --color-on-action: #0d0d0d;
+  --color-soft: #fbe6d6;
+  --color-on-soft: #5e3112;
+  --color-border: #73757e;
+  --color-line: #d9dbe1;
+  --color-for: #2459a9;
+  --color-against: #ab1f50;
+  --color-danger: var(--color-against);
+
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --leading-tight: 1.25;
+  --leading-body: 1.55;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  --radius: 6px;
+  --control-height: 2.5rem;
+  --page-width: 65rem;
+  --page-gutter: clamp(1rem, 4vw, 2rem);
 }
 
 html,
@@ -23,22 +54,61 @@ body {
   height: 100%;
 }
 
-body > div:first-child {
+body {
+  position: relative;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  line-height: var(--leading-body);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: var(--leading-tight);
+}
+
+a,
+a:hover {
+  color: var(--color-link);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.root {
   height: 100%;
+  isolation: isolate;
 }
 
 ul {
   list-style: none;
 }
 
-p {
-  margin-bottom: 0 !important;
+.link:hover {
+  text-decoration-thickness: 2px;
 }
 
-.link {
-  color: var(--cl-secondary);
-
-  &:hover {
-    text-decoration: none;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -2,14 +2,10 @@
 
 import { Notification } from "@/types/notification";
 import { fetchNotifications } from "@/utils/api/notification";
-import {
-  Classes,
-  Icon,
-  Spinner,
-  SpinnerSize,
-  PopoverNext,
-} from "@blueprintjs/core";
+import { Popover } from "@base-ui/react/popover";
+import { Bell } from "lucide-react";
 import { MouseEvent, useEffect, useState } from "react";
+import { StatusLabel } from "../ui/StatusLabel/StatusLabel";
 import RichEditor from "../RichEditor/RichEditor";
 import styles from "./NotificationWidget.module.scss";
 import { useRouter } from "next/navigation";
@@ -50,13 +46,6 @@ function NotificationWidget() {
   }, []);
 
   const handleInteraction = (nextState: boolean) => {
-    // TODO: review this (might be outdate).
-    // `Popover2`'s `componentDidUpdate` will cause this function to be called again.
-    // We resort to this check in order to prevent fetching notifications more than once.
-    if (nextState === isOpen) {
-      return;
-    }
-
     setIsOpen(nextState);
 
     if (!nextState) {
@@ -101,59 +90,61 @@ function NotificationWidget() {
   };
 
   return (
-    <div>
-      <PopoverNext
-        interactionKind="click"
-        placement="bottom"
-        usePortal={true}
-        arrow={false}
-        popoverClassName={Classes.MINIMAL}
-        content={
-          isLoadingNotifications ? (
-            <Spinner
-              className={styles.loadingSpinner}
-              size={SpinnerSize.STANDARD}
-            />
-          ) : notifications.length ? (
-            <ul className={styles.notificationsList} key="menu">
-              {notifications.map((n) => (
-                <li
-                  className={`${styles.notificationItem} ${n.isMerelyRead ? styles.isMerelyRead : ""}`}
-                  key={n.id}
-                  onClick={handleNotificationClick}
-                >
-                  <div className={styles.notificationHeader}>
-                    <h4 className={styles.notificationTitle}>{n.title}</h4>
-                  </div>
-                  <RichEditor
-                    containerClassName={styles.argumentEditorContainer}
-                    configOptions={{ editable: false, editorState: n.content }}
-                  />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className={styles.noNotifications}>No notifications.</p>
-          )
+    <Popover.Root open={isOpen} onOpenChange={handleInteraction}>
+      <Popover.Trigger
+        className={styles.trigger}
+        aria-label={
+          unreadNotificationsCount
+            ? `Notifications, ${unreadNotificationsCount} unread`
+            : "Notifications"
         }
-        renderTarget={({ ref, ...targetProps }) => (
-          <span
-            {...targetProps}
-            className={`${styles.bellContainer} ${targetProps.className}`}
-            ref={ref}
-          >
-            <Icon icon="notifications" />
-            {unreadNotificationsCount ? (
-              <span className={styles.notificationsCount}>
-                {unreadNotificationsCount}
-              </span>
-            ) : null}
-          </span>
-        )}
-        isOpen={isOpen}
-        onInteraction={handleInteraction}
-      />
-    </div>
+      >
+        <Bell aria-hidden size={20} />
+        {unreadNotificationsCount ? (
+          <span className={styles.count}>{unreadNotificationsCount}</span>
+        ) : null}
+      </Popover.Trigger>
+
+      <Popover.Portal>
+        <Popover.Positioner sideOffset={4} align="end">
+          <Popover.Popup className={styles.popup}>
+            <Popover.Title className={styles.title}>
+              Notifications
+            </Popover.Title>
+
+            {isLoadingNotifications ? (
+              <p role="status">Loading notifications…</p>
+            ) : notifications.length ? (
+              <ul className={styles.list}>
+                {notifications.map((n) => (
+                  <li
+                    className={styles.item}
+                    key={n.id}
+                    onClick={handleNotificationClick}
+                  >
+                    <h3 className={styles.itemTitle}>
+                      {n.title}
+                      {n.isMerelyRead ? (
+                        <StatusLabel tone="pending">New</StatusLabel>
+                      ) : null}
+                    </h3>
+                    <RichEditor
+                      containerClassName={styles.itemContent}
+                      configOptions={{
+                        editable: false,
+                        editorState: n.content,
+                      }}
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>No notifications.</p>
+            )}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 

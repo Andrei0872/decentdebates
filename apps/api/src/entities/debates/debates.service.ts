@@ -3,7 +3,7 @@ import { InjectQueue } from "@nestjs/bullmq";
 import { Queue } from "bullmq";
 import { enqueueNotification } from "src/entities/notification/notification-queue";
 import { Pool } from "pg";
-import { PG_PROVIDER_TOKEN } from "@decentdebates/db";
+import { PG_PROVIDER_TOKEN, withTransaction } from "@decentdebates/db";
 import {
   NOTIFICATION_QUEUE,
   NotificationEvents,
@@ -59,7 +59,6 @@ export class DebatesService {
   }
 
   async getAll(filters?: Filters): Promise<Debate[]> {
-    const client = await this.pool.connect();
     let sqlStr = `
       with debates_tags as (
         select
@@ -94,26 +93,23 @@ export class DebatesService {
 
     const values = [];
 
-    if (filters) {
+    const hasFilters = !!filters?.queryStr || !!filters?.tags?.values;
+    if (hasFilters) {
       const { sql, values: paramsValues } = this.applyDebateFilters(filters);
       sqlStr += ` and ${sql}`;
       values.push(...paramsValues);
     }
 
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
       return res.rows;
     } catch (err) {
       this.logError(err);
       throw new Error("An error occurred while fetching the debates.");
-    } finally {
-      client.release();
     }
   }
 
   async createDebate(user: UserCookieData, debateData: CreateDebateDTO) {
-    const client = await this.pool.connect();
-
     const createTicketSqlStr = `
       insert into ticket
       values (default, $1, null, $2)
@@ -133,16 +129,16 @@ export class DebatesService {
     `;
     const tagsIdsArr = debateData.tagsIds;
 
+    let ticketId: number;
     try {
-      await client.query("BEGIN");
-
-      const hasCreatedTags = !!debateData.createdTags;
-      if (hasCreatedTags) {
-        /*
+      ticketId = await withTransaction(this.pool, async (client) => {
+        const hasCreatedTags = !!debateData.createdTags;
+        if (hasCreatedTags) {
+          /*
         Ensuring no duplicate tags are inserted.
         Some ideas were taken from here: https://github.com/brianc/node-postgres/issues/1644#issuecomment-387961410.
         */
-        const insertTagsSql = `
+          const insertTagsSql = `
           insert into debate_tag(name)
           select new_tags.name from unnest($1::text[]) as new_tags (name)
           left join debate_tag dt
@@ -150,48 +146,46 @@ export class DebatesService {
           where dt.name is null
           returning id
         `;
-        const values = [debateData.createdTags];
+          const values = [debateData.createdTags];
 
-        const res = await client.query(insertTagsSql, values);
-        tagsIdsArr.push(...res.rows.map((r) => r.id));
-      }
+          const res = await client.query(insertTagsSql, values);
+          tagsIdsArr.push(...res.rows.map((r) => r.id));
+        }
 
-      const {
-        rows: [{ id: ticketId }],
-      } = await client.query(createTicketSqlStr, createTicketValues);
+        const {
+          rows: [{ id: ticketId }],
+        } = await client.query(createTicketSqlStr, createTicketValues);
 
-      const createDebateValues = [ticketId, debateData.title, user.id];
-      const {
-        rows: [{ id: debateId }],
-      } = await client.query(createDebateSql, createDebateValues);
+        const createDebateValues = [ticketId, debateData.title, user.id];
+        const {
+          rows: [{ id: debateId }],
+        } = await client.query(createDebateSql, createDebateValues);
 
-      const assocDebateTagValues = [tagsIdsArr.map(() => debateId), tagsIdsArr];
-      await client.query(assocDebateTagSql, assocDebateTagValues);
+        const assocDebateTagValues = [
+          tagsIdsArr.map(() => debateId),
+          tagsIdsArr,
+        ];
+        await client.query(assocDebateTagSql, assocDebateTagValues);
 
-      await client.query("COMMIT");
-
-      const debateCreatedEv = new DebateTicketCreated(
-        ticketId,
-        debateData.title,
-      );
-      debateCreatedEv
-        .getContent()
-        .then((content) =>
-          enqueueNotification(this.notificationsQueue, {
-            kind: "generic-moderator",
-            title: debateCreatedEv.getTitle(),
-            content,
-            notificationEvent: NotificationEvents.DEBATE,
-          }),
-        )
-        .catch((err) => this.logError(err));
+        return ticketId;
+      });
     } catch (err) {
       this.logError(err);
-      await client.query("ROLLBACK");
       throw err;
-    } finally {
-      client.release();
     }
+
+    const debateCreatedEv = new DebateTicketCreated(ticketId, debateData.title);
+    debateCreatedEv
+      .getContent()
+      .then((content) =>
+        enqueueNotification(this.notificationsQueue, {
+          kind: "generic-moderator",
+          title: debateCreatedEv.getTitle(),
+          content,
+          notificationEvent: NotificationEvents.DEBATE,
+        }),
+      )
+      .catch((err) => this.logError(err));
   }
 
   async getDebateArguments(debateId: number): Promise<DebateArgument[]> {
@@ -230,24 +224,18 @@ export class DebatesService {
     `;
     const values = [debateId, debateId, debateId];
 
-    const client = await this.pool.connect();
-
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
       return res.rows;
     } catch (err) {
       this.logError(err);
       throw new Error(
         "An error occurred while fetching the debate's information.",
       );
-    } finally {
-      client.release();
     }
   }
 
   async createArgument(argumentData: CreateArgumentData) {
-    const client = await this.pool.connect();
-
     const createTicketSqlStr = `
       insert into ticket
       values (default, $1, null, $2)
@@ -261,52 +249,48 @@ export class DebatesService {
       returning id;
     `;
 
+    let ticketId: number;
     try {
-      await client.query("BEGIN");
+      ticketId = await withTransaction(this.pool, async (client) => {
+        const {
+          rows: [{ id: ticketId }],
+        } = await client.query(createTicketSqlStr, createTicketValues);
 
-      const {
-        rows: [{ id: ticketId }],
-      } = await client.query(createTicketSqlStr, createTicketValues);
+        const createArgumentValues = [
+          argumentData.debateId,
+          ticketId,
+          argumentData.argumentDetails.title,
+          argumentData.argumentDetails.content,
+          argumentData.argumentDetails.counterargumentId,
+          argumentData.user.id,
+          argumentData.argumentDetails.argumentType,
+        ];
+        await client.query(createArgumentSql, createArgumentValues);
 
-      const createArgumentValues = [
-        argumentData.debateId,
-        ticketId,
-        argumentData.argumentDetails.title,
-        argumentData.argumentDetails.content,
-        argumentData.argumentDetails.counterargumentId,
-        argumentData.user.id,
-        argumentData.argumentDetails.argumentType,
-      ];
-      const {
-        rows: [{ id: _argumentId }],
-      } = await client.query(createArgumentSql, createArgumentValues);
-
-      await client.query("COMMIT");
-
-      const argCreatedEv = new ArgumentTicketCreated(
-        ticketId,
-        argumentData.argumentDetails.title,
-      );
-      argCreatedEv
-        .getContent()
-        .then((content) =>
-          enqueueNotification(this.notificationsQueue, {
-            kind: "generic-moderator",
-            title: argCreatedEv.getTitle(),
-            content,
-            notificationEvent: NotificationEvents.ARGUMENT,
-          }),
-        )
-        .catch((err) => this.logError(err));
+        return ticketId;
+      });
     } catch (err) {
       this.logError(err);
-      await client.query("ROLLBACK");
       throw new Error(
         "An error occurred while adding the argument to the debate.",
       );
-    } finally {
-      client.release();
     }
+
+    const argCreatedEv = new ArgumentTicketCreated(
+      ticketId,
+      argumentData.argumentDetails.title,
+    );
+    argCreatedEv
+      .getContent()
+      .then((content) =>
+        enqueueNotification(this.notificationsQueue, {
+          kind: "generic-moderator",
+          title: argCreatedEv.getTitle(),
+          content,
+          notificationEvent: NotificationEvents.ARGUMENT,
+        }),
+      )
+      .catch((err) => this.logError(err));
   }
 
   async getDebateArgument(
@@ -337,18 +321,14 @@ export class DebatesService {
     `;
     const values = [debateId, argumentId];
 
-    const client = await this.pool.connect();
-
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
       return res.rows;
     } catch (err) {
       this.logError(err);
       throw new Error(
         "An error occurred while fetching the debate's information.",
       );
-    } finally {
-      client.release();
     }
   }
 
@@ -380,18 +360,14 @@ export class DebatesService {
     `;
     const values = [debateId, argumentId];
 
-    const client = await this.pool.connect();
-
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
       return res.rows;
     } catch (err) {
       this.logError(err);
       throw new Error(
         "An error occurred while fetching the debate's information.",
       );
-    } finally {
-      client.release();
     }
   }
 
@@ -413,15 +389,11 @@ export class DebatesService {
       true /* is_draft */,
     ];
 
-    const client = await this.pool.connect();
-
     try {
-      await client.query(sqlStr, values);
+      await this.pool.query(sqlStr, values);
     } catch (err) {
       this.logError(err);
       throw new Error("An error occurred while saving the argument as draft.");
-    } finally {
-      client.release();
     }
   }
 
@@ -452,17 +424,13 @@ export class DebatesService {
       draftData.user.id,
     ];
 
-    const client = await this.pool.connect();
-
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
 
       return res.rows[0];
     } catch (err) {
       this.logError(err);
       throw new Error("An error occurred while saving the argument as draft.");
-    } finally {
-      client.release();
     }
   }
 
@@ -487,18 +455,14 @@ export class DebatesService {
       draftInfo.draftId,
     ];
 
-    const client = await this.pool.connect();
-
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
       if (!res.rowCount) {
         throw new Error("An error occurred while updating the draft.");
       }
     } catch (err) {
       this.logError(err);
       throw new Error("An error occurred while updating the draft.");
-    } finally {
-      client.release();
     }
   }
 
@@ -524,34 +488,27 @@ export class DebatesService {
       where id = $6 and debate_id = $7 and created_by = $8
     `;
 
-    const client = await this.pool.connect();
-
     try {
-      await client.query("BEGIN");
+      await withTransaction(this.pool, async (client) => {
+        const {
+          rows: [{ id: ticketId }],
+        } = await client.query(createTicketSqlStr, createTicketValues);
 
-      const {
-        rows: [{ id: ticketId }],
-      } = await client.query(createTicketSqlStr, createTicketValues);
-
-      const updateArgumentValues = [
-        draftData.title,
-        draftData.content,
-        draftData.counterargumentId,
-        draftData.argumentType,
-        ticketId,
-        draftInfo.draftId,
-        draftInfo.debateId,
-        draftInfo.user.id,
-      ];
-      await client.query(updateArgumentSql, updateArgumentValues);
-
-      await client.query("COMMIT");
+        const updateArgumentValues = [
+          draftData.title,
+          draftData.content,
+          draftData.counterargumentId,
+          draftData.argumentType,
+          ticketId,
+          draftInfo.draftId,
+          draftInfo.debateId,
+          draftInfo.user.id,
+        ];
+        await client.query(updateArgumentSql, updateArgumentValues);
+      });
     } catch (err) {
       this.logError(err);
-      await client.query("ROLLBACK");
       throw new Error("An error occurred while submitting the draft.");
-    } finally {
-      client.release();
     }
   }
 
@@ -590,16 +547,13 @@ export class DebatesService {
     `;
     const values = [ticketId];
 
-    const client = await this.pool.connect();
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
 
       return res.rows[0];
     } catch (err) {
       this.logError(err);
       throw new Error("An error occurred while fetching the debate metadata.");
-    } finally {
-      client.release();
     }
   }
 
@@ -619,15 +573,12 @@ export class DebatesService {
       data.user.id,
     ];
 
-    const client = await this.pool.connect();
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
       return res;
     } catch (err) {
       this.logError(err);
       throw new Error("An error occurred while updating the argument.");
-    } finally {
-      client.release();
     }
   }
 
@@ -641,21 +592,18 @@ export class DebatesService {
     `;
     const values = [data.title, data.debateId, data.user.id];
 
-    const client = await this.pool.connect();
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
       return res;
     } catch (err) {
       this.logError(err);
       throw new Error("An error occurred while updating the debate.");
-    } finally {
-      client.release();
     }
   }
 
   private applyDebateFilters(filters: Filters) {
     const queryStrFilter = filters.queryStr ? `%${filters.queryStr}%` : null;
-    const tagsFilter = filters.tags || null;
+    const tagsFilter = filters.tags?.values ? filters.tags : null;
 
     const hasAll = queryStrFilter && tagsFilter;
     if (hasAll) {

@@ -1,93 +1,74 @@
-import { Icon } from "@blueprintjs/core";
-import React, { ReactNode, useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Children, ReactNode, useEffect, useRef, useState } from "react";
 import styles from "./CardSlider.module.scss";
-import buttonStyles from "@/styles/shared/button.module.scss";
+
+const EDGE_TOLERANCE_PX = 1;
 
 interface Props {
   children: ReactNode;
+  itemsLabel: string;
 }
 
-function CardSlider(props: Props) {
-  const [sliderIdx, setSliderIdx] = useState(0);
-  const [sliderMetrics, setSliderMetrics] = useState({
-    slidesCount: 1,
-    scrollAmount: 0,
-  });
+function CardSlider({ children, itemsLabel }: Props) {
+  const [canGoBack, setCanGoBack] = useState(false);
+  const [canGoForward, setCanGoForward] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
 
-  const sliderContainerRef = useRef<HTMLDivElement | null>(null);
-  const cardsContainerRef = useRef<HTMLUListElement | null>(null);
+  const updateEdges = () => {
+    const list = listRef.current;
+    if (!list) {
+      return;
+    }
 
-  // Smaller window scroll.
-  // const slidesCount = sliderContainerRef.current ? Math.floor((cardsContainerRef.current!.scrollWidth) / (sliderContainerRef.current.offsetWidth - 400)) : 1;
-  // const scrollAmount = sliderContainerRef.current ? sliderContainerRef.current.offsetWidth - 400 : 0;
+    const maxScroll = list.scrollWidth - list.clientWidth;
+    setCanGoBack(list.scrollLeft > EDGE_TOLERANCE_PX);
+    setCanGoForward(list.scrollLeft < maxScroll - EDGE_TOLERANCE_PX);
+  };
 
   useEffect(() => {
-    const updateSliderMetrics = () => {
-      const sliderContainer = sliderContainerRef.current;
-      const cardsContainer = cardsContainerRef.current;
-
-      if (!sliderContainer || !cardsContainer) {
-        setSliderMetrics({ slidesCount: 1, scrollAmount: 0 });
-        return;
-      }
-
-      const scrollAmount = sliderContainer.offsetWidth;
-      const slidesCount = Math.max(
-        1,
-        Math.ceil(cardsContainer.scrollWidth / sliderContainer.clientWidth),
-      );
-      setSliderMetrics({ slidesCount, scrollAmount });
-    };
-
-    updateSliderMetrics();
-    window.addEventListener("resize", updateSliderMetrics);
+    updateEdges();
+    window.addEventListener("resize", updateEdges);
 
     return () => {
-      window.removeEventListener("resize", updateSliderMetrics);
+      window.removeEventListener("resize", updateEdges);
     };
-  }, [props.children]);
+  }, [children]);
 
-  const goNextSlide = () => {
-    setSliderIdx(sliderIdx + 1);
-    if (cardsContainerRef.current) {
-      cardsContainerRef.current.scrollLeft += sliderMetrics.scrollAmount;
-    }
+  const scrollByPage = (direction: 1 | -1) => {
+    const list = listRef.current;
+    list?.scrollBy({ left: direction * list.clientWidth });
   };
-
-  const goPrevSlide = () => {
-    setSliderIdx(sliderIdx - 1);
-    if (cardsContainerRef.current) {
-      cardsContainerRef.current.scrollLeft -= sliderMetrics.scrollAmount;
-    }
-  };
-
-  const canSlideNext = sliderIdx < sliderMetrics.slidesCount - 1;
-  const canSlidePrev = sliderIdx >= 1;
 
   return (
-    <div ref={sliderContainerRef} className={styles.container}>
-      <ul ref={cardsContainerRef} className={styles.cards}>
-        {React.Children.map(props.children, (elem) => {
-          return <li className={styles.card}>{elem}</li>;
-        })}
+    <div className={styles.slider}>
+      <ul ref={listRef} className={styles.cards} onScroll={updateEdges}>
+        {Children.map(children, (card) => (
+          <li className={styles.card}>{card}</li>
+        ))}
       </ul>
 
-      <button
-        disabled={!canSlidePrev}
-        onClick={goPrevSlide}
-        type="button"
-        className={`${styles.cardButton} ${styles.buttonPrev} ${buttonStyles.button} ${buttonStyles.secondary}`}
-      >
-        <Icon icon="chevron-left" />
-      </button>
-      <button
-        disabled={!canSlideNext}
-        onClick={goNextSlide}
-        type="button"
-        className={`${styles.cardButton} ${styles.buttonNext} ${buttonStyles.button} ${buttonStyles.secondary}`}
-      >
-        <Icon icon="chevron-right" />
-      </button>
+      {canGoBack || canGoForward ? (
+        <div className={styles.controls}>
+          <button
+            type="button"
+            className={styles.control}
+            aria-label={`Previous ${itemsLabel}`}
+            aria-disabled={!canGoBack}
+            onClick={() => canGoBack && scrollByPage(-1)}
+          >
+            <ChevronLeft aria-hidden size={20} />
+          </button>
+          <button
+            type="button"
+            className={styles.control}
+            aria-label={`Next ${itemsLabel}`}
+            aria-disabled={!canGoForward}
+            onClick={() => canGoForward && scrollByPage(1)}
+          >
+            <ChevronRight aria-hidden size={20} />
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

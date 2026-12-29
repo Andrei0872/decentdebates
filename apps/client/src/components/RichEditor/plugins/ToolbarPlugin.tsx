@@ -1,8 +1,26 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Menu } from "@base-ui/react/menu";
+import { Toolbar } from "@base-ui/react/toolbar";
+import {
+  Bold,
+  Check,
+  ChevronDown,
+  Italic,
+  Link,
+  Redo2,
+  Strikethrough,
+  TextAlignCenter,
+  TextAlignEnd,
+  TextAlignJustify,
+  TextAlignStart,
+  Underline,
+  Undo2,
+} from "lucide-react";
 import {
   CAN_REDO_COMMAND,
   CAN_UNDO_COMMAND,
+  COMMAND_PRIORITY_LOW,
   REDO_COMMAND,
   UNDO_COMMAND,
   SELECTION_CHANGE_COMMAND,
@@ -11,15 +29,12 @@ import {
   $getSelection,
   $isRangeSelection,
   $createParagraphNode,
-  LexicalEditor,
-  RangeSelection,
+  ElementFormatType,
+  ElementNode,
+  TextFormatType,
 } from "lexical";
-import { $isLinkNode, TOGGLE_LINK_COMMAND } from "@lexical/link";
-import {
-  $isParentElementRTL,
-  $wrapNodes,
-  $isAtNodeEnd,
-} from "@lexical/selection";
+import { TOGGLE_LINK_COMMAND } from "@lexical/link";
+import { $wrapNodes } from "@lexical/selection";
 import { $getNearestNodeOfType, mergeRegister } from "@lexical/utils";
 import {
   INSERT_ORDERED_LIST_COMMAND,
@@ -28,25 +43,15 @@ import {
   $isListNode,
   ListNode,
 } from "@lexical/list";
-import { createPortal } from "react-dom";
 import {
   $createHeadingNode,
   $createQuoteNode,
   $isHeadingNode,
 } from "@lexical/rich-text";
+import { $getSelectedLink } from "./selection";
 import styles from "./ToolbarPlugin.module.scss";
 
-const LowPriority = 1;
-
-const supportedBlockTypes = new Set([
-  "paragraph",
-  "quote",
-  "code",
-  "h1",
-  "h2",
-  "ul",
-  "ol",
-]);
+const ICON_SIZE = 18;
 
 const blockTypeToBlockName = {
   code: "Code Block",
@@ -60,424 +65,213 @@ const blockTypeToBlockName = {
   quote: "Quote",
   ul: "Bulleted List",
 } as const;
-type BlockNames = keyof typeof blockTypeToBlockName;
+type BlockType = keyof typeof blockTypeToBlockName;
 
-function Divider() {
-  return <div className={styles.divider} />;
+const selectableBlockTypes = [
+  "paragraph",
+  "h1",
+  "h2",
+  "ul",
+  "ol",
+  "quote",
+] as const satisfies BlockType[];
+type SelectableBlockType = (typeof selectableBlockTypes)[number];
+
+const textFormats: {
+  format: TextFormatType;
+  label: string;
+  icon: ReactNode;
+}[] = [
+  {
+    format: "bold",
+    label: "Bold",
+    icon: <Bold aria-hidden size={ICON_SIZE} />,
+  },
+  {
+    format: "italic",
+    label: "Italic",
+    icon: <Italic aria-hidden size={ICON_SIZE} />,
+  },
+  {
+    format: "underline",
+    label: "Underline",
+    icon: <Underline aria-hidden size={ICON_SIZE} />,
+  },
+  {
+    format: "strikethrough",
+    label: "Strikethrough",
+    icon: <Strikethrough aria-hidden size={ICON_SIZE} />,
+  },
+];
+
+const alignments: {
+  format: ElementFormatType;
+  label: string;
+  icon: ReactNode;
+}[] = [
+  {
+    format: "left",
+    label: "Align left",
+    icon: <TextAlignStart aria-hidden size={ICON_SIZE} />,
+  },
+  {
+    format: "center",
+    label: "Align center",
+    icon: <TextAlignCenter aria-hidden size={ICON_SIZE} />,
+  },
+  {
+    format: "right",
+    label: "Align right",
+    icon: <TextAlignEnd aria-hidden size={ICON_SIZE} />,
+  },
+  {
+    format: "justify",
+    label: "Justify",
+    icon: <TextAlignJustify aria-hidden size={ICON_SIZE} />,
+  },
+];
+
+interface BlockTypeMenuProps {
+  blockType: BlockType;
 }
+function BlockTypeMenu({ blockType }: BlockTypeMenuProps) {
+  const [editor] = useLexicalComposerContext();
+  const isItemChosenRef = useRef(false);
 
-function positionEditorElement(editor: HTMLElement, rect: DOMRect | null) {
-  if (rect === null) {
-    editor.style.opacity = "0";
-    editor.style.top = "-1000px";
-    editor.style.left = "-1000px";
-  } else {
-    editor.style.opacity = "1";
-    editor.style.top = `${rect.top + rect.height + window.pageYOffset + 10}px`;
-    editor.style.left = `${
-      rect.left + window.pageXOffset - editor.offsetWidth / 2 + rect.width / 2
-    }px`;
-  }
-}
-
-type EditorSelection = ReturnType<typeof $getSelection>;
-
-interface FloatingEditorLinkProps {
-  editor: LexicalEditor;
-}
-function FloatingLinkEditor({ editor }: FloatingEditorLinkProps) {
-  const editorRef = useRef(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const mouseDownRef = useRef(false);
-  const [linkUrl, setLinkUrl] = useState("");
-  const [isEditMode, setEditMode] = useState(false);
-  const [lastSelection, setLastSelection] = useState<EditorSelection | null>(
-    null,
-  );
-
-  const updateLinkEditor = useCallback(() => {
-    const selection = $getSelection();
-    if ($isRangeSelection(selection)) {
-      const node = getSelectedNode(selection);
-      const parent = node.getParent();
-      if ($isLinkNode(parent)) {
-        setLinkUrl(parent.getURL());
-      } else if ($isLinkNode(node)) {
-        setLinkUrl(node.getURL());
-      } else {
-        setLinkUrl("");
+  const wrapSelection = (createNode: () => ElementNode) => {
+    editor.update(() => {
+      const selection = $getSelection();
+      if ($isRangeSelection(selection)) {
+        $wrapNodes(selection, createNode);
       }
-    }
-    const editorElem = editorRef.current;
-    const nativeSelection = window.getSelection();
-    const activeElement = document.activeElement;
+    });
+  };
 
-    if (editorElem === null) {
+  const applyBlockType = (type: SelectableBlockType) => {
+    isItemChosenRef.current = true;
+
+    if (type === blockType) {
+      if (type === "ul" || type === "ol") {
+        editor.dispatchCommand(REMOVE_LIST_COMMAND, undefined);
+      }
       return;
     }
 
-    const rootElement = editor.getRootElement();
-    if (
-      selection !== null &&
-      nativeSelection &&
-      !nativeSelection.isCollapsed &&
-      rootElement !== null &&
-      rootElement.contains(nativeSelection!.anchorNode)
-    ) {
-      const domRange = nativeSelection!.getRangeAt(0);
-      let rect;
-      if (nativeSelection.anchorNode === rootElement) {
-        let inner: Element = rootElement;
-        while (inner.firstElementChild != null) {
-          inner = inner.firstElementChild;
-        }
-        rect = inner.getBoundingClientRect();
-      } else {
-        rect = domRange.getBoundingClientRect();
-      }
-
-      if (!mouseDownRef.current) {
-        positionEditorElement(editorElem, rect);
-      }
-      setLastSelection(selection);
-    } else if (!activeElement || activeElement.className !== "link-input") {
-      positionEditorElement(editorElem, null);
-      setLastSelection(null);
-      setEditMode(false);
-      setLinkUrl("");
+    switch (type) {
+      case "paragraph":
+        return wrapSelection($createParagraphNode);
+      case "h1":
+      case "h2":
+        return wrapSelection(() => $createHeadingNode(type));
+      case "quote":
+        return wrapSelection($createQuoteNode);
+      case "ul":
+        editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined);
+        return;
+      case "ol":
+        editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND, undefined);
+        return;
     }
-
-    return true;
-  }, [editor]);
-
-  useEffect(() => {
-    return mergeRegister(
-      editor.registerUpdateListener(({ editorState }) => {
-        editorState.read(() => {
-          updateLinkEditor();
-        });
-      }),
-
-      editor.registerCommand(
-        SELECTION_CHANGE_COMMAND,
-        () => {
-          updateLinkEditor();
-          return true;
-        },
-        LowPriority,
-      ),
-    );
-  }, [editor, updateLinkEditor]);
-
-  useEffect(() => {
-    editor.getEditorState().read(() => {
-      updateLinkEditor();
-    });
-  }, [editor, updateLinkEditor]);
-
-  useEffect(() => {
-    if (isEditMode && inputRef.current) {
-      inputRef.current.focus();
-    }
-  }, [isEditMode]);
+  };
 
   return (
-    <div ref={editorRef} className={styles.linkEditor}>
-      {isEditMode ? (
-        <input
-          ref={inputRef}
-          className={styles.linkInput}
-          value={linkUrl}
-          onChange={(event) => {
-            setLinkUrl(event.target.value);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              if (lastSelection !== null) {
-                if (linkUrl !== "") {
-                  editor.dispatchCommand(TOGGLE_LINK_COMMAND, linkUrl);
-                }
-                setEditMode(false);
-              }
-            } else if (event.key === "Escape") {
-              event.preventDefault();
-              setEditMode(false);
+    <Menu.Root
+      onOpenChange={(isOpen) => {
+        if (isOpen) {
+          isItemChosenRef.current = false;
+        }
+      }}
+    >
+      <Toolbar.Button
+        render={<Menu.Trigger />}
+        className={`${styles.button} ${styles.blockType}`}
+        aria-label={`Text style: ${blockTypeToBlockName[blockType]}`}
+      >
+        <span className={styles.blockTypeName}>
+          {blockTypeToBlockName[blockType]}
+        </span>
+        <ChevronDown aria-hidden size={ICON_SIZE} />
+      </Toolbar.Button>
+      <Menu.Portal>
+        <Menu.Positioner
+          className={styles.positioner}
+          sideOffset={4}
+          align="start"
+        >
+          <Menu.Popup
+            className={styles.popup}
+            finalFocus={() =>
+              isItemChosenRef.current ? editor.getRootElement() : true
             }
-          }}
-        />
-      ) : (
-        <>
-          <div className={styles.linkInput}>
-            <a href={linkUrl} target="_blank" rel="noopener noreferrer">
-              {linkUrl}
-            </a>
-            <div
-              className={styles.linkEdit}
-              role="button"
-              tabIndex={0}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                setEditMode(true);
-              }}
-            />
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function getSelectedNode(selection: RangeSelection) {
-  const anchor = selection.anchor;
-  const focus = selection.focus;
-  const anchorNode = selection.anchor.getNode();
-  const focusNode = selection.focus.getNode();
-  if (anchorNode === focusNode) {
-    return anchorNode;
-  }
-  const isBackward = selection.isBackward();
-  if (isBackward) {
-    return $isAtNodeEnd(focus) ? anchorNode : focusNode;
-  } else {
-    return $isAtNodeEnd(anchor) ? focusNode : anchorNode;
-  }
-}
-
-interface BProps {
-  editor: LexicalEditor;
-  blockType: string;
-  toolbarRef: React.RefObject<HTMLDivElement>;
-  setShowBlockOptionsDropDown: React.Dispatch<React.SetStateAction<boolean>>;
-}
-function BlockOptionsDropdownList({
-  editor,
-  blockType,
-  toolbarRef,
-  setShowBlockOptionsDropDown,
-}: BProps) {
-  const dropDownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const toolbar = toolbarRef.current;
-    const dropDown = dropDownRef.current;
-
-    if (toolbar !== null && dropDown !== null) {
-      const { top, left } = toolbar.getBoundingClientRect();
-      dropDown.style.top = `${top + 40}px`;
-      dropDown.style.left = `${left}px`;
-    }
-  }, [dropDownRef, toolbarRef]);
-
-  useEffect(() => {
-    const dropDown = dropDownRef.current;
-    const toolbar = toolbarRef.current;
-
-    if (dropDown !== null && toolbar !== null) {
-      const handle: EventListener = (event) => {
-        const target = event.target as Node;
-
-        if (!dropDown.contains(target) && !toolbar.contains(target)) {
-          setShowBlockOptionsDropDown(false);
-        }
-      };
-      document.addEventListener("click", handle);
-
-      return () => {
-        document.removeEventListener("click", handle);
-      };
-    }
-  }, [dropDownRef, setShowBlockOptionsDropDown, toolbarRef]);
-
-  const formatParagraph = () => {
-    if (blockType !== "paragraph") {
-      editor.update(() => {
-        const selection = $getSelection();
-
-        if ($isRangeSelection(selection)) {
-          $wrapNodes(selection, () => $createParagraphNode());
-        }
-      });
-    }
-    setShowBlockOptionsDropDown(false);
-  };
-
-  const formatLargeHeading = () => {
-    if (blockType !== "h1") {
-      editor.update(() => {
-        const selection = $getSelection();
-
-        if ($isRangeSelection(selection)) {
-          $wrapNodes(selection, () => $createHeadingNode("h1"));
-        }
-      });
-    }
-    setShowBlockOptionsDropDown(false);
-  };
-
-  const formatSmallHeading = () => {
-    if (blockType !== "h2") {
-      editor.update(() => {
-        const selection = $getSelection();
-
-        if ($isRangeSelection(selection)) {
-          $wrapNodes(selection, () => $createHeadingNode("h2"));
-        }
-      });
-    }
-    setShowBlockOptionsDropDown(false);
-  };
-
-  const formatBulletList = () => {
-    if (blockType !== "ul") {
-      editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined);
-    } else {
-      editor.dispatchCommand(REMOVE_LIST_COMMAND, undefined);
-    }
-    setShowBlockOptionsDropDown(false);
-  };
-
-  const formatNumberedList = () => {
-    if (blockType !== "ol") {
-      editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND, undefined);
-    } else {
-      editor.dispatchCommand(REMOVE_LIST_COMMAND, undefined);
-    }
-    setShowBlockOptionsDropDown(false);
-  };
-
-  const formatQuote = () => {
-    if (blockType !== "quote") {
-      editor.update(() => {
-        const selection = $getSelection();
-
-        if ($isRangeSelection(selection)) {
-          $wrapNodes(selection, () => $createQuoteNode());
-        }
-      });
-    }
-    setShowBlockOptionsDropDown(false);
-  };
-
-  return (
-    <div className={styles.dropdown} ref={dropDownRef}>
-      <button type="button" className={styles.item} onClick={formatParagraph}>
-        <span className={`${styles.icon} ${styles.paragraph}`} />
-        <span className={styles.text}>Normal</span>
-        {blockType === "paragraph" && <span className={styles.active} />}
-      </button>
-
-      <button
-        type="button"
-        className={styles.item}
-        onClick={formatLargeHeading}
-      >
-        <span className={`${styles.icon} ${styles.largeHeading}`} />
-        <span className={styles.text}>Large Heading</span>
-        {blockType === "h1" && <span className={styles.active} />}
-      </button>
-
-      <button
-        type="button"
-        className={styles.item}
-        onClick={formatSmallHeading}
-      >
-        <span className={`${styles.icon} ${styles.smallHeading}`} />
-        <span className={styles.text}>Small Heading</span>
-        {blockType === "h2" && <span className={styles.active} />}
-      </button>
-
-      <button type="button" className={styles.item} onClick={formatBulletList}>
-        <span className={`${styles.icon} ${styles.bulletList}`} />
-        <span className={styles.text}>Bullet List</span>
-        {blockType === "ul" && <span className={styles.active} />}
-      </button>
-
-      <button
-        type="button"
-        className={styles.item}
-        onClick={formatNumberedList}
-      >
-        <span className={`${styles.icon} ${styles.numberedList}`} />
-        <span className={styles.text}>Numbered List</span>
-        {blockType === "ol" && <span className={styles.active} />}
-      </button>
-
-      <button type="button" className={styles.item} onClick={formatQuote}>
-        <span className={`${styles.icon} ${styles.quote}`} />
-        <span className={styles.text}>Quote</span>
-        {blockType === "quote" && <span className={styles.active} />}
-      </button>
-    </div>
+          >
+            <Menu.RadioGroup value={blockType}>
+              {selectableBlockTypes.map((type) => (
+                <Menu.RadioItem
+                  key={type}
+                  value={type}
+                  className={styles.item}
+                  closeOnClick
+                  onClick={() => applyBlockType(type)}
+                >
+                  {blockTypeToBlockName[type]}
+                  <Menu.RadioItemIndicator>
+                    <Check aria-hidden size={ICON_SIZE} />
+                  </Menu.RadioItemIndicator>
+                </Menu.RadioItem>
+              ))}
+            </Menu.RadioGroup>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }
 
 export default function ToolbarPlugin() {
   const [editor] = useLexicalComposerContext();
-  const toolbarRef = useRef<HTMLDivElement>(null);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
-  const [blockType, setBlockType] = useState<BlockNames>("paragraph");
-  const [showBlockOptionsDropDown, setShowBlockOptionsDropDown] =
-    useState(false);
+  const [blockType, setBlockType] = useState<BlockType>("paragraph");
   const [isLink, setIsLink] = useState(false);
-  const [isBold, setIsBold] = useState(false);
-  const [isItalic, setIsItalic] = useState(false);
-  const [isUnderline, setIsUnderline] = useState(false);
-  const [isStrikethrough, setIsStrikethrough] = useState(false);
+  const [activeFormats, setActiveFormats] = useState<TextFormatType[]>([]);
 
   const updateToolbar = useCallback(() => {
     const selection = $getSelection();
-    if ($isRangeSelection(selection)) {
-      const anchorNode = selection.anchor.getNode();
-      const element =
-        anchorNode.getKey() === "root"
-          ? anchorNode
-          : anchorNode.getTopLevelElementOrThrow();
-      const elementKey = element.getKey();
-      const elementDOM = editor.getElementByKey(elementKey);
-      if (elementDOM !== null) {
-        if ($isListNode(element)) {
-          const parentList = $getNearestNodeOfType(anchorNode, ListNode);
-          const type = parentList ? parentList.getTag() : element.getTag();
-          setBlockType(type);
-        } else {
-          const type = $isHeadingNode(element)
-            ? element.getTag()
-            : element.getType();
-          if (Object.hasOwn(blockTypeToBlockName, type)) {
-            setBlockType(type as BlockNames);
-          }
-        }
-      }
-      // Update text format
-      setIsBold(selection.hasFormat("bold"));
-      setIsItalic(selection.hasFormat("italic"));
-      setIsUnderline(selection.hasFormat("underline"));
-      setIsStrikethrough(selection.hasFormat("strikethrough"));
-      selection.hasFormat("code");
-      $isParentElementRTL(selection);
+    if (!$isRangeSelection(selection)) {
+      return;
+    }
 
-      // Update links
-      const node = getSelectedNode(selection);
-      const parent = node.getParent();
-      if ($isLinkNode(parent) || $isLinkNode(node)) {
-        setIsLink(true);
+    const anchorNode = selection.anchor.getNode();
+    const element =
+      anchorNode.getKey() === "root"
+        ? anchorNode
+        : anchorNode.getTopLevelElementOrThrow();
+    if (editor.getElementByKey(element.getKey()) !== null) {
+      if ($isListNode(element)) {
+        const parentList = $getNearestNodeOfType(anchorNode, ListNode);
+        setBlockType((parentList ?? element).getTag());
       } else {
-        setIsLink(false);
+        const type = $isHeadingNode(element)
+          ? element.getTag()
+          : element.getType();
+        if (Object.hasOwn(blockTypeToBlockName, type)) {
+          setBlockType(type as BlockType);
+        }
       }
     }
 
-    // const edState = editor.getEditorState().toJSON();
-    // console.log(editor.parseEditorState(edState).toJSON());
+    setActiveFormats(
+      textFormats
+        .map(({ format }) => format)
+        .filter((format) => selection.hasFormat(format)),
+    );
+    setIsLink($getSelectedLink(selection) !== null);
   }, [editor]);
 
   useEffect(() => {
     return mergeRegister(
       editor.registerUpdateListener(() => {
-        editor.read(() => {
-          updateToolbar();
-        });
+        editor.read(updateToolbar);
       }),
       editor.registerCommand(
         SELECTION_CHANGE_COMMAND,
@@ -485,7 +279,7 @@ export default function ToolbarPlugin() {
           updateToolbar();
           return false;
         },
-        LowPriority,
+        COMMAND_PRIORITY_LOW,
       ),
       editor.registerCommand(
         CAN_UNDO_COMMAND,
@@ -493,7 +287,7 @@ export default function ToolbarPlugin() {
           setCanUndo(payload);
           return false;
         },
-        LowPriority,
+        COMMAND_PRIORITY_LOW,
       ),
       editor.registerCommand(
         CAN_REDO_COMMAND,
@@ -501,166 +295,75 @@ export default function ToolbarPlugin() {
           setCanRedo(payload);
           return false;
         },
-        LowPriority,
+        COMMAND_PRIORITY_LOW,
       ),
     );
   }, [editor, updateToolbar]);
 
-  const insertLink = useCallback(() => {
-    if (!isLink) {
-      editor.dispatchCommand(TOGGLE_LINK_COMMAND, "https://");
-    } else {
-      editor.dispatchCommand(TOGGLE_LINK_COMMAND, null);
-    }
-  }, [editor, isLink]);
-
   return (
-    <div className={styles.toolbar} ref={toolbarRef}>
-      <button
-        type="button"
-        disabled={!canUndo}
-        onClick={() => {
-          editor.dispatchCommand(UNDO_COMMAND, undefined);
-        }}
-        className={`${styles.toolbarItem} ${styles.spaced}`}
-        aria-label="Undo"
-      >
-        <i className={`${styles.format} ${styles.undo}`} />
-      </button>
-      <button
-        type="button"
-        disabled={!canRedo}
-        onClick={() => {
-          editor.dispatchCommand(REDO_COMMAND, undefined);
-        }}
-        className={styles.toolbarItem}
-        aria-label="Redo"
-      >
-        <i className={`${styles.format} ${styles.redo}`} />
-      </button>
-      <Divider />
-      {supportedBlockTypes.has(blockType) && (
-        <>
-          <button
-            type="button"
-            className={`${styles.toolbarItem} ${styles.blockControls}`}
-            onClick={() =>
-              setShowBlockOptionsDropDown(!showBlockOptionsDropDown)
-            }
-            aria-label="Formatting Options"
+    <Toolbar.Root className={styles.toolbar} aria-label="Text formatting">
+      <Toolbar.Group className={styles.group} aria-label="History">
+        <Toolbar.Button
+          className={styles.button}
+          aria-label="Undo"
+          disabled={!canUndo}
+          onClick={() => editor.dispatchCommand(UNDO_COMMAND, undefined)}
+        >
+          <Undo2 aria-hidden size={ICON_SIZE} />
+        </Toolbar.Button>
+        <Toolbar.Button
+          className={styles.button}
+          aria-label="Redo"
+          disabled={!canRedo}
+          onClick={() => editor.dispatchCommand(REDO_COMMAND, undefined)}
+        >
+          <Redo2 aria-hidden size={ICON_SIZE} />
+        </Toolbar.Button>
+      </Toolbar.Group>
+
+      <BlockTypeMenu blockType={blockType} />
+
+      <Toolbar.Group className={styles.group} aria-label="Text format">
+        {textFormats.map(({ format, label, icon }) => (
+          <Toolbar.Button
+            key={format}
+            className={styles.button}
+            aria-label={label}
+            aria-pressed={activeFormats.includes(format)}
+            onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, format)}
           >
-            <span
-              className={`${styles.icon} ${styles.blockType} ${styles[blockType]}`}
-            />
-            <span className={styles.text}>
-              {blockTypeToBlockName[blockType]}
-            </span>
-            <i className={styles.chevronDown} />
-          </button>
-          {showBlockOptionsDropDown &&
-            createPortal(
-              <BlockOptionsDropdownList
-                editor={editor}
-                blockType={blockType}
-                toolbarRef={toolbarRef}
-                setShowBlockOptionsDropDown={setShowBlockOptionsDropDown}
-              />,
-              document.body,
-            )}
-          <Divider />
-        </>
-      )}
-      <button
-        type="button"
-        onClick={() => {
-          editor.dispatchCommand(FORMAT_TEXT_COMMAND, "bold");
-        }}
-        className={`${styles.toolbarItem} ${styles.spaced} ${isBold ? styles.active : ""}`}
-        aria-label="Format Bold"
-      >
-        <i className={`${styles.format} ${styles.bold}`} />
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          editor.dispatchCommand(FORMAT_TEXT_COMMAND, "italic");
-        }}
-        className={`${styles.toolbarItem} ${styles.spaced} ${isItalic ? styles.active : ""}`}
-        aria-label="Format Italics"
-      >
-        <i className={`${styles.format} ${styles.italic}`} />
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          editor.dispatchCommand(FORMAT_TEXT_COMMAND, "underline");
-        }}
-        className={`${styles.toolbarItem} ${styles.spaced} ${isUnderline ? styles.active : ""}`}
-        aria-label="Format Underline"
-      >
-        <i className={`${styles.format} ${styles.underline}`} />
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          editor.dispatchCommand(FORMAT_TEXT_COMMAND, "strikethrough");
-        }}
-        className={`${styles.toolbarItem} ${styles.spaced} ${isStrikethrough ? styles.active : ""}`}
-        aria-label="Format Strikethrough"
-      >
-        <i className={`${styles.format} ${styles.strikethrough}`} />
-      </button>
-      <button
-        type="button"
-        onClick={insertLink}
-        className={`${styles.toolbarItem} ${styles.spaced} ${isLink ? styles.active : ""}`}
-        aria-label="Insert Link"
-      >
-        <i className={`${styles.format} ${styles.link}`} />
-      </button>
-      {isLink &&
-        createPortal(<FloatingLinkEditor editor={editor} />, document.body)}
-      <Divider />
-      <button
-        type="button"
-        onClick={() => {
-          editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, "left");
-        }}
-        className={`${styles.toolbarItem} ${styles.spaced}`}
-        aria-label="Left Align"
-      >
-        <i className={`${styles.format} ${styles.leftAlign}`} />
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, "center");
-        }}
-        className={`${styles.toolbarItem} ${styles.spaced}`}
-        aria-label="Center Align"
-      >
-        <i className={`${styles.format} ${styles.centerAlign}`} />
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, "right");
-        }}
-        className={`${styles.toolbarItem} ${styles.spaced}`}
-        aria-label="Right Align"
-      >
-        <i className={`${styles.format} ${styles.rightAlign}`} />
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, "justify");
-        }}
-        className={styles.toolbarItem}
-        aria-label="Justify Align"
-      >
-        <i className={`${styles.format} ${styles.justifyAlign}`} />
-      </button>{" "}
-    </div>
+            {icon}
+          </Toolbar.Button>
+        ))}
+        <Toolbar.Button
+          className={styles.button}
+          aria-label="Link"
+          aria-pressed={isLink}
+          onClick={() =>
+            editor.dispatchCommand(
+              TOGGLE_LINK_COMMAND,
+              isLink ? null : "https://",
+            )
+          }
+        >
+          <Link aria-hidden size={ICON_SIZE} />
+        </Toolbar.Button>
+      </Toolbar.Group>
+
+      <Toolbar.Group className={styles.group} aria-label="Alignment">
+        {alignments.map(({ format, label, icon }) => (
+          <Toolbar.Button
+            key={format}
+            className={styles.button}
+            aria-label={label}
+            onClick={() =>
+              editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, format)
+            }
+          >
+            {icon}
+          </Toolbar.Button>
+        ))}
+      </Toolbar.Group>
+    </Toolbar.Root>
   );
 }

@@ -1,19 +1,20 @@
 "use client";
 
 import Layout from "@/components/Layout/Layout";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { ChevronRight, MessageSquarePlus, MessagesSquare } from "lucide-react";
 import styles from "@/styles/DebatePage.module.scss";
 import DebateArgumentCard from "@/components/DebateArgument/DebateArgument";
-import {
-  Callout,
-  Icon,
-  Menu,
-  MenuDivider,
-  MenuItem,
-  Boundary,
-  BreadcrumbProps,
-  Breadcrumbs,
-} from "@blueprintjs/core";
+import { Menu, MenuItem } from "@/components/ui/Menu/Menu";
+import { Page } from "@/components/ui/Page/Page";
+import { PageHeader } from "@/components/ui/PageHeader/PageHeader";
 import {
   ArgumentType,
   CurrentDebate,
@@ -56,6 +57,7 @@ export function DebatePageClient({ debateInfo }: Props) {
   const [counterargumentsOfArgHistory, setCounterargumentsOfArgHistory] =
     useState<number[]>([]);
   const [detailedArgs, setDetailedArgs] = useState(args ?? []);
+  const argumentsRef = useRef<HTMLElement>(null);
 
   const expandedArgumentsIDsArray = useAppSelector(selectExpandedArgumentsIDs);
   const crtUser = useAppSelector(selectCurrentUser);
@@ -125,26 +127,11 @@ export function DebatePageClient({ debateInfo }: Props) {
     );
   }, [counterargumentsOfArgId, detailedArgs, inspectedCounterargsOfArgument]);
 
-  const historyBreadcrumbItems: BreadcrumbProps[] = useMemo(() => {
-    return counterargumentsOfArgHistory.map((id) => {
-      const arg = detailedArgs.find((argument) => argument.argumentId === id);
-      if (!arg) {
-        return {
-          text: "Unknown argument",
-          icon: "comment",
-          id,
-        };
-      }
-      return {
-        text: arg.title,
-        icon: "comment",
-        onClick: () => {
-          inspectCounterargumentsOf(arg);
-        },
-        id: arg.argumentId,
-      };
-    });
-  }, [counterargumentsOfArgHistory, detailedArgs, inspectCounterargumentsOf]);
+  const threadArguments = useMemo(() => {
+    return counterargumentsOfArgHistory.flatMap(
+      (id) => detailedArgs.find((arg) => arg.argumentId === id) ?? [],
+    );
+  }, [counterargumentsOfArgHistory, detailedArgs]);
 
   const onCollapseArgument = (argId: number) => {
     dispatch(removeExpandedArgumentID({ id: argId }));
@@ -160,20 +147,12 @@ export function DebatePageClient({ debateInfo }: Props) {
     }
     fetchArgument(debateId, argId).then((arg) => {
       dispatch(addExpandedArgumentID({ id: argId }));
-      setDetailedArgs(
-        detailedArgs.map((a) =>
+      setDetailedArgs((current) =>
+        current.map((a) =>
           a.argumentId !== argId ? a : { ...a, content: arg.content },
         ),
       );
     });
-  };
-
-  const redirectToNewArgumentPage = () => {
-    router.push(`${pathname}/new-argument`);
-  };
-
-  const redirectToDebates = () => {
-    router.push("/debates");
   };
 
   const addCounterargument = (arg: DebateArgument) => {
@@ -183,34 +162,69 @@ export function DebatePageClient({ debateInfo }: Props) {
   const disableInspectCounterargumentsMode = () => {
     setCounterargumentsOfArgId(null);
     setCounterargumentsOfArgHistory([]);
-  };
-
-  const renderAdditionalActions = (arg: DebateArgument) => {
-    const shouldDisableCounterargsButton =
-      !arg.counterarguments?.length ||
-      arg.argumentId === counterargumentsOfArgId;
-    return (
-      <Menu key="menu">
-        <MenuDivider title="Actions" />
-        {isAuthenticatedUser ? (
-          <MenuItem
-            onClick={() => addCounterargument(arg)}
-            icon="add-to-artifact"
-            text="Add counterargument"
-          />
-        ) : null}
-        <MenuItem
-          disabled={shouldDisableCounterargsButton}
-          onClick={() => inspectCounterargumentsOf(arg)}
-          icon="eye-open"
-          text="See the counterarguments"
-        />
-      </Menu>
-    );
+    argumentsRef.current?.focus();
   };
 
   const isAuthenticatedUser = !!crtUser;
   const isInspectingCounterargumentsOfArg = !!inspectedCounterargsOfArgument;
+
+  const renderActions = (arg: DebateArgument) => {
+    const items: MenuItem[] = [
+      {
+        label: "See the counterarguments",
+        icon: <MessagesSquare aria-hidden size={18} />,
+        disabled:
+          !arg.counterarguments?.length ||
+          arg.argumentId === counterargumentsOfArgId,
+        onSelect: () => inspectCounterargumentsOf(arg),
+      },
+    ];
+    if (isAuthenticatedUser) {
+      items.unshift({
+        label: "Add counterargument",
+        icon: <MessageSquarePlus aria-hidden size={18} />,
+        onSelect: () => addCounterargument(arg),
+      });
+    }
+    return <Menu label={`Actions for ${arg.title}`} items={items} />;
+  };
+
+  const renderSide = (
+    title: string,
+    colourClassName: string,
+    sideArguments: DebateArgument[],
+  ) => (
+    <div>
+      <div className={`${styles.sideHeader} ${colourClassName}`}>
+        <h2 className={styles.sideTitle}>{title}</h2>
+        <p className={styles.count}>
+          {sideArguments.length}{" "}
+          {sideArguments.length === 1 ? "argument" : "arguments"}
+        </p>
+      </div>
+      {sideArguments.length ? (
+        <ul>
+          {sideArguments.map((arg) => (
+            <li className={styles.argument} key={arg.argumentId}>
+              <DebateArgumentCard
+                additionalActions={renderActions(arg)}
+                isExpanded={expandedArgumentsIDs.has(arg.argumentId)}
+                readArgument={onReadArgument}
+                collapseArgument={onCollapseArgument}
+                debateArgumentData={arg}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.empty}>
+          {isInspectingCounterargumentsOfArg
+            ? "No counterarguments on this side."
+            : "No arguments on this side yet."}
+        </p>
+      )}
+    </div>
+  );
 
   if (!crtDebate && !debateInfo) {
     return null;
@@ -218,119 +232,85 @@ export function DebatePageClient({ debateInfo }: Props) {
 
   return (
     <Layout>
-      <div className={styles.container}>
-        <section className={styles.buttons}>
-          {isAuthenticatedUser ? (
-            <div className={styles.actionButtons}>
-              <button
-                className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.outlined}`}
-                onClick={redirectToNewArgumentPage}
-                type="button"
-              >
-                Add PRO/CON argument
-              </button>
+      <Page>
+        <PageHeader
+          title={<span data-testid="debate-title">{metadata.debateTitle}</span>}
+          back={<Link href="/debates">Back to debates</Link>}
+          actions={
+            isAuthenticatedUser ? (
+              <>
+                <Link
+                  className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.contained} ${styles.linkButton}`}
+                  href={`${pathname}/new-argument`}
+                >
+                  Add an argument
+                </Link>
+                <button className={buttonStyles.button} type="button">
+                  Subscribe to discussion
+                </button>
+              </>
+            ) : null
+          }
+        />
 
-              <button
-                className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.outlined}`}
-                type="button"
-              >
-                Subscribe to discussion
-              </button>
-            </div>
-          ) : null}
-
-          <div className={styles.backButton}>
-            <button
-              className={`${buttonStyles.button} ${buttonStyles.secondary}`}
-              onClick={redirectToDebates}
-              type="button"
-            >
-              Back to debates
-            </button>
+        <div
+          className={
+            isInspectingCounterargumentsOfArg ? styles.thread : undefined
+          }
+        >
+          <div role="status">
+            {isInspectingCounterargumentsOfArg ? (
+              <p>
+                You&apos;re now in a thread of arguments and counterarguments.
+              </p>
+            ) : null}
           </div>
+          {isInspectingCounterargumentsOfArg ? (
+            <>
+              <button
+                className={buttonStyles.button}
+                onClick={disableInspectCounterargumentsMode}
+                type="button"
+              >
+                Show all arguments
+              </button>
+              <nav className={styles.breadcrumbs} aria-label="Argument thread">
+                <ol>
+                  {threadArguments.map((arg, index) => (
+                    <li className={styles.breadcrumb} key={arg.argumentId}>
+                      {index > 0 ? (
+                        <ChevronRight aria-hidden size={16} />
+                      ) : null}
+                      <button
+                        type="button"
+                        className={styles.breadcrumbButton}
+                        aria-current={
+                          arg.argumentId === counterargumentsOfArgId
+                            ? "location"
+                            : undefined
+                        }
+                        onClick={() => inspectCounterargumentsOf(arg)}
+                      >
+                        {arg.title}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+            </>
+          ) : null}
+        </div>
+
+        <section
+          ref={argumentsRef}
+          className={styles.arguments}
+          aria-label="Arguments"
+          tabIndex={-1}
+        >
+          {renderSide("For", styles.for, pros)}
+          {renderSide("Against", styles.against, cons)}
         </section>
-
-        <section className={styles.title}>
-          <h2 data-testid="debate-title">{metadata.debateTitle}</h2>
-        </section>
-
-        {isInspectingCounterargumentsOfArg ? (
-          <>
-            <section className={styles.counterargumentsNoticeContainer}>
-              <Callout className={styles.counterargumentsNotice}>
-                <div className={styles.counterargumentsHeader}>
-                  <Icon icon="info-sign" />
-                  <div className={styles.counterargumentsTitle}>
-                    <h3>
-                      You&apos;re now in a thread of arguments and
-                      counterarguments.
-                    </h3>
-                  </div>
-                </div>
-                <div className={styles.counterargumentsDisable}>
-                  <i onClick={disableInspectCounterargumentsMode}>
-                    <u>Click here to disable this mode.</u>
-                  </i>
-                </div>
-              </Callout>
-            </section>
-
-            <section className={styles.counterargumentsHistory}>
-              <Breadcrumbs
-                items={historyBreadcrumbItems}
-                overflowListProps={{
-                  alwaysRenderOverflow: false,
-                  collapseFrom: Boundary.START,
-                }}
-              />
-            </section>
-          </>
-        ) : null}
-
-        <section className={styles.argumentsContainer}>
-          <ul className={styles.pros}>
-            {pros.length ? (
-              pros.map((p) => (
-                <li
-                  className={`${styles.argument} ${expandedArgumentsIDs.has(p.argumentId) ? styles.isBeingRead : ""}`}
-                  key={p.argumentId}
-                >
-                  <DebateArgumentCard
-                    additionalActions={renderAdditionalActions(p)}
-                    isExpanded={expandedArgumentsIDs.has(p.argumentId)}
-                    readArgument={onReadArgument}
-                    collapseArgument={onCollapseArgument}
-                    debateArgumentData={p}
-                  />
-                </li>
-              ))
-            ) : (
-              <p>No pro-arguments</p>
-            )}
-          </ul>
-
-          <ul className={styles.cons}>
-            {cons.length ? (
-              cons.map((p) => (
-                <li
-                  className={`${styles.argument} ${expandedArgumentsIDs.has(p.argumentId) ? styles.isBeingRead : ""}`}
-                  key={p.argumentId}
-                >
-                  <DebateArgumentCard
-                    additionalActions={renderAdditionalActions(p)}
-                    isExpanded={expandedArgumentsIDs.has(p.argumentId)}
-                    readArgument={onReadArgument}
-                    collapseArgument={onCollapseArgument}
-                    debateArgumentData={p}
-                  />
-                </li>
-              ))
-            ) : (
-              <p>No cons-arguments</p>
-            )}
-          </ul>
-        </section>
-      </div>
+      </Page>
     </Layout>
   );
 }

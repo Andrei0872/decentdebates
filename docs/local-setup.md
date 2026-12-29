@@ -61,7 +61,7 @@ pnpm run db:reset
 pnpm run seed
 
 # Run a specific seed file:
-pnpm run seed:file -- 03_debates.js
+pnpm run seed:file 03_debates.js
 ```
 
 ## Documentation

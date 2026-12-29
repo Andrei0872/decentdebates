@@ -1,5 +1,5 @@
-import { Icon } from "@blueprintjs/core";
-import { ReactNode, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { ReactNode, useId, useState } from "react";
 import styles from "./SimpleCollapse.module.scss";
 
 interface Props {
@@ -13,40 +13,32 @@ interface Props {
 
 function SimpleCollapse(props: Props) {
   const [isOpen, setIsOpen] = useState(false);
+  const bodyId = useId();
 
-  const shouldExpandOnClick = props.expandOnClick === true;
-
-  const onContainerClick = () => {
-    if (shouldExpandOnClick) {
-      setIsOpen(!isOpen);
-    }
-
+  const toggle = () => {
+    setIsOpen(!isOpen);
+    props.expandChange?.(!isOpen);
     props.click?.();
   };
 
-  const handleExpandChange = () => {
-    setIsOpen(!isOpen);
-    props.expandChange?.(!isOpen);
-  };
-
   return (
-    <div onClick={onContainerClick} className={styles.container}>
-      <div
-        className={`${styles.header} ${shouldExpandOnClick ? styles.expandOnClick : ""}`}
+    <div className={styles.container}>
+      <button
+        className={styles.trigger}
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls={bodyId}
+        onClick={toggle}
       >
         {props.header}
+        <ChevronDown aria-hidden size={20} className={styles.chevron} />
+      </button>
 
-        <button
-          className={styles.triggerButton}
-          onClick={handleExpandChange}
-          type="button"
-        >
-          <Icon icon={`${isOpen ? "chevron-up" : "chevron-down"}`} />
-        </button>
-      </div>
-
-      <div className={`${styles.bodyWrapper} ${isOpen ? styles.isOpen : ""}`}>
-        <div className={styles.body}>{props.children}</div>
+      <div
+        id={bodyId}
+        className={`${styles.body} ${isOpen ? "" : styles.isClosed}`}
+      >
+        {props.children}
       </div>
     </div>
   );

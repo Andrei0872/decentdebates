@@ -1,28 +1,28 @@
 .navbar {
   display: flex;
-  list-style: none;
-  gap: 1.5rem;
-  flex-grow: 1;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  margin-inline-end: 6vw;
+  gap: 0 var(--space-6);
 }
 
-.navbarItem {
-  color: #000;
-  height: 100%;
+.navbarLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  cursor: pointer;
 
-  & > * {
-    height: 100%;
-    display: flex;
-    align-items: center;
-    cursor: pointer;
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &[aria-current="page"] {
+    box-shadow: inset 0 -3px 0 var(--color-action);
+    font-weight: 600;
     text-decoration: none;
-    color: var(--cl-secondary-shade-1);
-
-    &:hover {
-      text-decoration: underline;
-      color: var(--cl-secondary-shade-1);
-    }
   }
 }

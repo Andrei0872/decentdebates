@@ -61,10 +61,8 @@ export class ModeratorService {
       ) boardListTypes
         on t.board_list = boardListTypes."boardList"
     `;
-    const client = await this.pool.connect();
-
     try {
-      const res = await client.query(sqlStr);
+      const res = await this.pool.query(sqlStr);
 
       return res.rows;
     } catch (err) {
@@ -72,8 +70,6 @@ export class ModeratorService {
       throw new Error(
         "An error occurred while fetching the moderator's activity(debates).",
       );
-    } finally {
-      client.release();
     }
   }
 
@@ -105,10 +101,8 @@ export class ModeratorService {
       ) boardListTypes
         on t.board_list = boardListTypes."boardList"
     `;
-    const client = await this.pool.connect();
-
     try {
-      const res = await client.query(sqlStr);
+      const res = await this.pool.query(sqlStr);
 
       return res.rows;
     } catch (err) {
@@ -116,8 +110,6 @@ export class ModeratorService {
       throw new Error(
         "An error occurred while fetching the moderator's activity(arguments).",
       );
-    } finally {
-      client.release();
     }
   }
 
@@ -152,15 +144,12 @@ export class ModeratorService {
     `;
     const values = [ticketId, user.id];
 
-    const client = await this.pool.connect();
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
       return res.rows[0];
     } catch (err) {
       this.logError(err);
       throw err;
-    } finally {
-      client.release();
     }
   }
 
@@ -205,15 +194,12 @@ export class ModeratorService {
     `;
     const values = [ticketId, user.id];
 
-    const client = await this.pool.connect();
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
       return res.rows[0];
     } catch (err) {
       this.logError(err);
       throw new Error("An error occurred while fetching the debate.");
-    } finally {
-      client.release();
     }
   }
 
@@ -239,16 +225,12 @@ export class ModeratorService {
       ticket.userId,
     ];
 
-    const client = await this.pool.connect();
-
     let rowCount: number | null;
     try {
-      ({ rowCount } = await client.query(sqlStr, values));
+      ({ rowCount } = await this.pool.query(sqlStr, values));
     } catch (err) {
       this.logError(err);
       throw new Error("An error occurred while updated the ticket.");
-    } finally {
-      client.release();
     }
 
     if (!rowCount) {
@@ -266,16 +248,12 @@ export class ModeratorService {
     `;
     const values = [ticketId, user.id];
 
-    const client = await this.pool.connect();
-
     try {
-      const res = await client.query(sqlStr, values);
+      const res = await this.pool.query(sqlStr, values);
       return res;
     } catch (err) {
       this.logError(err);
       throw new Error("An error occurred while updated the ticket.");
-    } finally {
-      client.release();
     }
   }
 }

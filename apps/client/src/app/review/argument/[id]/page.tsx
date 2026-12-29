@@ -1,55 +1,73 @@
 "use client";
 
-import CommentsLayout from "@/components/Comments/CommentsLayout";
+import { useParams, useRouter } from "next/navigation";
+import { ChangeEvent, ReactNode, useEffect, useRef, useState } from "react";
+import { io, Socket } from "socket.io-client";
+import { EditActions } from "@/app/review/EditActions";
+import { ReviewHeader } from "@/app/review/ReviewHeader";
+import { useReviewComments } from "@/app/review/useReviewComments";
+import CommentsSection from "@/components/Comments/CommentsSection";
 import Layout from "@/components/Layout/Layout";
+import ExportContentPlugin, {
+  ExportContentRefData,
+} from "@/components/RichEditor/plugins/ExportContentPlugin";
+import RichEditor from "@/components/RichEditor/RichEditor";
+import { Page } from "@/components/ui/Page/Page";
+import { StatusLabel } from "@/components/ui/StatusLabel/StatusLabel";
+import { TextField } from "@/components/ui/TextField/TextField";
+import { toast } from "@/components/ui/Toast/toast";
+import { BoardLists } from "@/dtos/moderator/get-activity.dto";
+import { env } from "@/env";
+import { ArgumentType, DebateArgument } from "@/store/slices/debates.slice";
 import {
   selectCurrentUser,
   setCurrentUser,
   UserRoles,
 } from "@/store/slices/user.slice";
-import { useAppDispatch, useAppSelector } from "@/utils/hooks/store";
-import { useRouter, useParams } from "next/navigation";
-import { BaseSyntheticEvent, useEffect, useRef, useState } from "react";
-import { Comment as IComment, UpdateCommentData } from "@/types/comment";
 import styles from "@/styles/ReviewArgument.module.scss";
-import Comment, { CommentRef } from "@/components/Comments/Comment";
-import {
-  Callout,
-  Icon,
-  IconSize,
-  Intent,
-  Menu,
-  MenuItem,
-  OverlayToaster,
-  PopoverNext,
-  Position,
-} from "@blueprintjs/core";
-import {
-  fetchArgumentAsModerator,
-  fetchArgumentAsUser,
-} from "@/utils/api/review";
+import { Comment, UpdateCommentData } from "@/types/comment";
 import {
   ArgumentAsModerator,
   ArgumentAsUser,
   ReviewItemType,
   UpdateArgumentData,
 } from "@/types/review";
-import RichEditor from "@/components/RichEditor/RichEditor";
-import { DebateArgument } from "@/store/slices/debates.slice";
 import { fetchArgument } from "@/utils/api/debate";
-import { io, Socket } from "socket.io-client";
-import { fetchTicketComments } from "@/utils/api/comment";
-import ExportContentPlugin, {
-  ExportContentRefData,
-} from "@/components/RichEditor/plugins/ExportContentPlugin";
-import buttonStyles from "@/styles/shared/button.module.scss";
-import { BoardLists } from "@/dtos/moderator/get-activity.dto";
-import { env } from "@/env";
+import {
+  fetchArgumentAsModerator,
+  fetchArgumentAsUser,
+} from "@/utils/api/review";
+import { useAppDispatch, useAppSelector } from "@/utils/hooks/store";
+import { CounterargumentPanel } from "./CounterargumentPanel";
+
+interface ArgumentMetaProps {
+  argumentData: ArgumentAsModerator | ArgumentAsUser;
+  counterargumentButton: ReactNode;
+  children: ReactNode;
+}
+function ArgumentMeta(props: ArgumentMetaProps) {
+  const { argumentData, counterargumentButton, children } = props;
+  const isFor = argumentData.argumentType === ArgumentType.PRO;
+
+  return (
+    <div className={styles.meta}>
+      <div className={styles.metaRow}>
+        <StatusLabel tone={isFor ? "for" : "against"}>
+          {isFor ? "For" : "Against"}
+        </StatusLabel>
+        <span>{children}</span>
+      </div>
+      <p>Debate: {argumentData.debateTitle}</p>
+      {argumentData.counterargumentToId ? (
+        <p>Counterargument to {counterargumentButton}</p>
+      ) : null}
+    </div>
+  );
+}
 
 interface ModeratorArgumentContentProps {
   argumentData: ArgumentAsModerator;
-
-  counterargumentClick: () => void;
+  counterargumentButton: ReactNode;
 }
 function ModeratorArgumentContent(props: ModeratorArgumentContentProps) {
   const { argumentData } = props;
@@ -68,59 +86,36 @@ function ModeratorArgumentContent(props: ModeratorArgumentContentProps) {
   }, [argumentData?.argumentContent]);
 
   return (
-    <div className={styles.moderatorArgumentContainer}>
-      <Callout className={styles.debateInfo}>
-        <div className={styles.debateTitleContainer}>
-          <Icon size={IconSize.LARGE} icon="document" />
-          <h3>{argumentData.debateTitle}</h3>
-        </div>
-      </Callout>
-
-      <div className={styles.argContainer}>
-        <h2 className={styles.argTitle}>{argumentData.argumentTitle}</h2>
-
-        <div className={styles.argInfo}>
-          <div
-            className={`${styles.argType} ${styles[argumentData.argumentType]}`}
+    <>
+      <ReviewHeader
+        title={argumentData.argumentTitle}
+        meta={
+          <ArgumentMeta
+            argumentData={argumentData}
+            counterargumentButton={props.counterargumentButton}
           >
-            {argumentData.argumentType}
-          </div>
+            Added by {argumentData.username}
+          </ArgumentMeta>
+        }
+      />
 
-          {argumentData.counterargumentToId ? (
-            <div className={styles.counterargumentTitle}>
-              Counterargument to{" "}
-              <span onClick={props.counterargumentClick}>
-                {argumentData.counterargumentToTitle}
-              </span>
-            </div>
-          ) : null}
-        </div>
-
-        <div className={styles.argContent}>
-          <RichEditor
-            containerClassName={styles.argumentEditor}
-            configOptions={{
-              editable: false,
-              editorState: argumentData.argumentContent,
-            }}
-            additionalPlugins={<ExportContentPlugin ref={argumentRef} />}
-          />
-        </div>
+      <div className={styles.readOnlySubmission}>
+        <RichEditor
+          containerClassName={styles.readOnlyEditor}
+          configOptions={{
+            editable: false,
+            editorState: argumentData.argumentContent,
+          }}
+          additionalPlugins={<ExportContentPlugin ref={argumentRef} />}
+        />
       </div>
-
-      <div className={styles.argUserInformation}>
-        <div className={styles.addedBy}>
-          Added by <span>{argumentData.username}</span>
-        </div>
-      </div>
-    </div>
+    </>
   );
 }
 
 interface UserArgumentContentProps {
   argumentData: ArgumentAsUser;
-
-  counterargumentClick: () => void;
+  counterargumentButton: ReactNode;
   updateArgument: (data: UpdateArgumentData) => void;
 }
 type ArgumentModifiedFields = Partial<Pick<ArgumentAsUser, "argumentTitle">>;
@@ -139,21 +134,14 @@ function UserArgumentContent(props: UserArgumentContentProps) {
   const canEditArgument =
     argumentData && argumentData.boardList !== BoardLists.ACCEPTED;
 
-  const toggleEditOrSave = () => {
+  const startEditing = () => {
+    setIsEditMode(true);
+    argumentRef.current?.getEditor()?.setEditable(true);
+    setArgumentModifiedFields({ argumentTitle: argumentData.argumentTitle });
+  };
+
+  const saveChanges = () => {
     const editor = argumentRef.current?.getEditor();
-
-    if (!isEditMode) {
-      setIsEditMode(true);
-
-      editor?.setEditable(true);
-
-      setArgumentModifiedFields({
-        argumentTitle: argumentData.argumentTitle,
-      });
-
-      return;
-    }
-
     const content = JSON.stringify(editor?.getEditorState() ?? null);
     if (!content) {
       return;
@@ -171,9 +159,7 @@ function UserArgumentContent(props: UserArgumentContentProps) {
     resetEditMode();
   };
 
-  const onTitleChanged = (
-    ev: BaseSyntheticEvent<InputEvent, any, HTMLInputElement>,
-  ) => {
+  const onTitleChanged = (ev: ChangeEvent<HTMLInputElement>) => {
     const { value } = ev.target;
     if (!value.trim()) {
       return;
@@ -204,43 +190,50 @@ function UserArgumentContent(props: UserArgumentContentProps) {
   };
 
   return (
-    <div className={styles.moderatorArgumentContainer}>
-      <Callout className={styles.debateInfo}>
-        <div className={styles.debateTitleContainer}>
-          <i className={styles.debateIcon}></i>
-          <h3>{argumentData.debateTitle}</h3>
-        </div>
-      </Callout>
-
-      <div className={styles.argContainer}>
-        <h2 className={styles.argTitle}>
-          {isEditMode ? (
-            <input
-              type="text"
-              value={argumentModifiedFields.argumentTitle}
-              onChange={onTitleChanged}
+    <>
+      <ReviewHeader
+        title={argumentData.argumentTitle}
+        actions={
+          canEditArgument ? (
+            <EditActions
+              isEditing={isEditMode}
+              editLabel="Edit argument"
+              onEdit={startEditing}
+              onSave={saveChanges}
+              onCancel={cancelChanges}
             />
-          ) : (
-            <>{argumentData.argumentTitle}</>
-          )}
-        </h2>
+          ) : null
+        }
+        meta={
+          <ArgumentMeta
+            argumentData={argumentData}
+            counterargumentButton={props.counterargumentButton}
+          >
+            {argumentData.moderatorId
+              ? `Reviewed by ${argumentData.moderatorUsername}`
+              : "No moderator assigned."}
+          </ArgumentMeta>
+        }
+      />
 
-        <div className={styles.argInfo}>
-          <div className={styles.argType}>{argumentData.argumentType}</div>
+      <div
+        className={isEditMode ? styles.submission : styles.readOnlySubmission}
+      >
+        {isEditMode ? (
+          <TextField
+            label="Argument title"
+            value={argumentModifiedFields.argumentTitle}
+            onChange={onTitleChanged}
+          />
+        ) : null}
 
-          {argumentData.counterargumentToId ? (
-            <div className={styles.counterargumentTitle}>
-              Counterargument to{" "}
-              <span onClick={props.counterargumentClick}>
-                {argumentData.counterargumentToTitle}
-              </span>
-            </div>
+        <div>
+          {isEditMode ? (
+            <p className={styles.editorLabel}>Argument text</p>
           ) : null}
-        </div>
-
-        <div className={styles.argContent}>
           <RichEditor
-            containerClassName={styles.argumentEditor}
+            label="Argument text"
+            containerClassName={isEditMode ? undefined : styles.readOnlyEditor}
             configOptions={{
               editable: isEditMode,
               editorState: argumentData.argumentContent,
@@ -250,50 +243,9 @@ function UserArgumentContent(props: UserArgumentContentProps) {
           />
         </div>
       </div>
-
-      {argumentData.moderatorId ? (
-        <div className={styles.argModeratorInformation}>
-          <div className={styles.reviewedBy}>
-            Reviewed by <span>{argumentData.moderatorUsername}</span>
-          </div>
-        </div>
-      ) : (
-        <div className={styles.argNoModerator}>No moderator assigned.</div>
-      )}
-
-      {canEditArgument ? (
-        <div className={styles.userArgEditButtons}>
-          <button
-            className={`${buttonStyles.button} ${isEditMode ? buttonStyles.success : buttonStyles.warning} ${buttonStyles.contained}`}
-            onClick={toggleEditOrSave}
-            type="button"
-          >
-            {!isEditMode ? "Edit Argument" : "Save Changes"}
-          </button>
-
-          {isEditMode ? (
-            <button
-              className={`${buttonStyles.button} ${buttonStyles.danger} ${buttonStyles.contained}`}
-              onClick={cancelChanges}
-              type="button"
-            >
-              Cancel Changes
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
+    </>
   );
 }
-
-const RIGHT_PANEL_WIDTH = 400;
-
-const toasterOptions = {
-  autoFocus: false,
-  canEscapeKeyClear: true,
-  position: Position.TOP,
-  usePortal: true,
-};
 
 let socket: Socket | undefined;
 function Argument() {
@@ -305,29 +257,21 @@ function Argument() {
 
   const user = useAppSelector(selectCurrentUser);
 
-  const [windowWidth, setWindowWidth] = useState(0);
-  const [shouldDisplayRightPanel, setShouldDisplayRightPanel] = useState(false);
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
   const [argument, setArgument] = useState<
     ArgumentAsModerator | ArgumentAsUser | null
   >(null);
   const [counterargument, setCounterargument] = useState<DebateArgument | null>(
     null,
   );
-  const [comments, setComments] = useState<IComment[]>([]);
-  const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
+  const { comments, latestComment, receiveComment, updateComment } =
+    useReviewComments(ticketId);
 
-  const editableCommentRef = useRef<CommentRef | null>(null);
-  const toasterRef = useRef<OverlayToaster>(null);
+  const panelContainerRef = useRef<HTMLDivElement>(null);
+  const panelTriggerRef = useRef<HTMLButtonElement>(null);
 
-  const canEditArgument =
-    argument && argument.boardList !== BoardLists.ACCEPTED;
-  const canAddComments = canEditArgument;
-
-  useEffect(() => {
-    const handleResize = () => setWindowWidth(window.innerWidth);
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
+  const canAddComments =
+    !!argument && argument.boardList !== BoardLists.ACCEPTED;
 
   useEffect(() => {
     if (!user) {
@@ -356,38 +300,24 @@ function Argument() {
       router.push("/");
     });
 
-    socket.on("comment/argument:create", (data: any) => {
-      const { insertedComment } = data;
-      if (!insertedComment) {
-        return;
-      }
-
-      editableCommentRef.current?.clearContent();
-      setComments((comments) => [...comments, insertedComment]);
-    });
+    socket.on(
+      "comment/argument:create",
+      (data: { insertedComment?: Comment }) => {
+        if (data.insertedComment) {
+          receiveComment(data.insertedComment);
+        }
+      },
+    );
 
     socket.on(
       "comment/argument:update",
       (data: { updatedComment: UpdateCommentData }) => {
-        const { updatedComment } = data;
-
-        setComments((comments) =>
-          comments.map((c) =>
-            +c.commentId === +updatedComment.commentId
-              ? { ...c, content: updatedComment.content }
-              : c,
-          ),
-        );
+        updateComment(data.updatedComment);
       },
     );
 
     socket.on("argument:update", (updatedArg: UpdateArgumentData) => {
-      toasterRef.current?.show({
-        icon: "tick-circle",
-        intent: Intent.WARNING,
-        message: "The argument has been updated!",
-        timeout: 3000,
-      });
+      toast.info("The argument has been updated!");
 
       setArgument((argument) => {
         if (argument?.reviewItemType !== ReviewItemType.MODERATOR) {
@@ -407,30 +337,9 @@ function Argument() {
       socket?.disconnect();
       socket = undefined;
     };
-  }, [router, ticketId]);
+  }, [receiveComment, router, ticketId, updateComment]);
 
-  useEffect(() => {
-    fetchTicketComments(ticketId).then((comments) => {
-      setComments(comments);
-    });
-  }, [ticketId]);
-
-  useEffect(() => {
-    if (editingCommentId) {
-      editableCommentRef.current?.getEditor()?.setEditable(true);
-    }
-  }, [editingCommentId]);
-
-  const redirectBack = () => {
-    router.back();
-  };
-
-  const addComment = () => {
-    const comment = editableCommentRef.current?.getContent();
-    if (!comment) {
-      return;
-    }
-
+  const addComment = (comment: string) => {
     socket?.emit("comment/argument:create", {
       comment,
       debateTitle: argument?.debateTitle,
@@ -440,56 +349,21 @@ function Argument() {
     });
   };
 
-  const startEditingComment = (comment: IComment) => {
-    setEditingCommentId(comment.commentId);
-  };
-
-  const cancelEditing = (comment: IComment) => {
-    const editor = editableCommentRef.current?.getEditor();
-    if (!editor) {
-      return;
-    }
-
-    editor.setEditable(false);
-    editor.setEditorState(editor.parseEditorState(comment.content));
-
-    setEditingCommentId(null);
-  };
-
-  const saveCommentEdits = (comment: IComment) => {
-    const commentContent = editableCommentRef.current?.getContent();
-    if (!commentContent) {
-      return;
-    }
-
+  const saveComment = (
+    comment: Comment,
+    content: string,
+    onDone: () => void,
+  ) => {
     socket?.emit(
       "comment/argument:update",
-      {
-        content: commentContent,
-        commentId: comment.commentId,
-      },
+      { content, commentId: comment.commentId },
       (responseMessage: string) => {
         if (responseMessage === "OK") {
-          setComments((comments) =>
-            comments.map((c) =>
-              c.commentId === comment.commentId
-                ? { ...c, content: commentContent }
-                : c,
-            ),
-          );
-
-          toasterRef.current?.show({
-            icon: "tick-circle",
-            intent: Intent.SUCCESS,
-            message: "Comment successfully updated.",
-            timeout: 3000,
-          });
+          updateComment({ content, commentId: comment.commentId });
+          toast.success("Comment successfully updated.");
         }
 
-        const editor = editableCommentRef.current?.getEditor();
-        editor?.setEditable(false);
-
-        setEditingCommentId(null);
+        onDone();
       },
     );
   };
@@ -499,7 +373,7 @@ function Argument() {
       return;
     }
 
-    setShouldDisplayRightPanel(!shouldDisplayRightPanel);
+    setIsPanelOpen(!isPanelOpen);
 
     if (counterargument) {
       return;
@@ -533,197 +407,68 @@ function Argument() {
             argumentContent: data.content,
           });
 
-          toasterRef.current?.show({
-            icon: "tick-circle",
-            intent: Intent.SUCCESS,
-            message: "Argument successfully updated.",
-            timeout: 3000,
-          });
+          toast.success("Argument successfully updated.");
         }
       },
     );
   };
 
+  const counterargumentButton = (
+    <button
+      ref={panelTriggerRef}
+      className={styles.counterargumentButton}
+      aria-expanded={isPanelOpen}
+      onClick={onCounterargumentClick}
+      type="button"
+    >
+      {argument?.counterargumentToTitle}
+    </button>
+  );
+
   return (
     <Layout>
-      <div className={styles.panelsContainer}>
-        <div
-          style={{
-            width: shouldDisplayRightPanel
-              ? `${windowWidth - RIGHT_PANEL_WIDTH}px`
-              : "100%",
-          }}
-          className={styles.leftPanel}
-        >
-          <section className={styles.buttons}>
-            <button
-              className={`${buttonStyles.button} ${buttonStyles.secondary}`}
-              onClick={redirectBack}
-              type="button"
-            >
-              Back
-            </button>
-          </section>
+      <div
+        ref={panelContainerRef}
+        className={`${styles.layout} ${isPanelOpen ? styles.withPanel : ""}`}
+      >
+        <Page width="narrow">
+          {argument?.reviewItemType === ReviewItemType.MODERATOR ? (
+            <ModeratorArgumentContent
+              counterargumentButton={counterargumentButton}
+              argumentData={argument}
+            />
+          ) : argument?.reviewItemType === ReviewItemType.USER ? (
+            <UserArgumentContent
+              updateArgument={onUpdateArgument}
+              counterargumentButton={counterargumentButton}
+              argumentData={argument}
+            />
+          ) : (
+            <>
+              <ReviewHeader title="Argument review" />
+              <p role="status">Loading...</p>
+            </>
+          )}
 
-          <CommentsLayout
-            mainContent={
-              argument?.reviewItemType === ReviewItemType.MODERATOR ? (
-                <ModeratorArgumentContent
-                  counterargumentClick={onCounterargumentClick}
-                  argumentData={argument}
-                />
-              ) : argument?.reviewItemType === ReviewItemType.USER ? (
-                <UserArgumentContent
-                  updateArgument={onUpdateArgument}
-                  counterargumentClick={onCounterargumentClick}
-                  argumentData={argument}
-                />
-              ) : (
-                <p>Loading...</p>
-              )
-            }
-          >
-            <CommentsLayout.CommentsList>
-              {comments.map((c) => (
-                <div key={c.commentId}>
-                  <Comment
-                    commentData={c}
-                    isEditable={c.commentId === editingCommentId}
-                    ref={(r) => {
-                      if (c.commentId === editingCommentId) {
-                        editableCommentRef.current = r;
-                      }
-                    }}
-                    renderHeader={() => {
-                      if (c.commentId === editingCommentId) {
-                        return null;
-                      }
+          <CommentsSection
+            comments={comments}
+            latestComment={latestComment}
+            currentUserId={user?.id}
+            canAddComments={canAddComments}
+            onAdd={addComment}
+            onSave={saveComment}
+          />
+        </Page>
 
-                      return (
-                        <>
-                          <div
-                            className={`${styles.commenter} ${user?.id === c.commenterId ? styles.isOwnComment : ""}`}
-                          >
-                            {c.commenterUsername}
-                          </div>
-                          <div className={styles.commentCreatedAt}>
-                            {c.createdAt}
-                          </div>
-                          <div className={styles.commentIsEdited}>Edited</div>
-
-                          {c.commenterId === user?.id ? (
-                            <div className={styles.commentActionsContainer}>
-                              <PopoverNext
-                                interactionKind="click"
-                                placement="right"
-                                usePortal={false}
-                                content={
-                                  <Menu
-                                    className={styles.commentActions}
-                                    key="menu"
-                                  >
-                                    <MenuItem
-                                      onClick={() => startEditingComment(c)}
-                                      icon="edit"
-                                      text="Edit comment"
-                                    />
-                                  </Menu>
-                                }
-                              >
-                                <span>
-                                  <Icon
-                                    className={styles.commentActionsIcon}
-                                    icon="more"
-                                  />
-                                </span>
-                              </PopoverNext>
-                            </div>
-                          ) : null}
-                        </>
-                      );
-                    }}
-                  />
-
-                  {c.commentId === editingCommentId ? (
-                    <div className={styles.commentButtons}>
-                      <button
-                        className={`${buttonStyles.button} ${buttonStyles.danger} ${buttonStyles.contained}`}
-                        onClick={() => cancelEditing(c)}
-                      >
-                        Cancel Edits
-                      </button>
-
-                      <button
-                        className={`${buttonStyles.button} ${buttonStyles.success} ${buttonStyles.contained}`}
-                        onClick={() => saveCommentEdits(c)}
-                      >
-                        Save Edits
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              ))}
-
-              {canAddComments ? (
-                <Comment
-                  ref={(r) => {
-                    if (!editingCommentId) {
-                      editableCommentRef.current = r;
-                    }
-                  }}
-                  isEditable={true}
-                />
-              ) : null}
-            </CommentsLayout.CommentsList>
-
-            {canAddComments ? (
-              <div className={styles.commentButtons}>
-                <button
-                  className={`${buttonStyles.button} ${buttonStyles.success} ${buttonStyles.contained}`}
-                  disabled={!!editingCommentId}
-                  type="button"
-                  onClick={addComment}
-                >
-                  Add Comment
-                </button>
-              </div>
-            ) : null}
-          </CommentsLayout>
-        </div>
-
-        <div
-          className={`${styles.rightPanel} ${shouldDisplayRightPanel ? styles.isVisible : ""}`}
-        >
-          <div className={styles.rightPanelHeader}>
-            <button
-              className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.outlined}`}
-              type="button"
-              onClick={onCounterargumentClick}
-            >
-              Close
-            </button>
-          </div>
-
-          {shouldDisplayRightPanel && !!counterargument ? (
-            <div className={styles.rightPanelContent}>
-              <h2 className={styles.counterargumentTitle}>
-                {counterargument.title}
-              </h2>
-              <div className={styles.counterargumentEditorContainer}>
-                <RichEditor
-                  containerClassName={styles.counterargumentEditor}
-                  configOptions={{
-                    editable: false,
-                    editorState: counterargument.content,
-                  }}
-                />
-              </div>
-            </div>
-          ) : null}
-        </div>
+        <CounterargumentPanel
+          isOpen={isPanelOpen}
+          onClose={() => setIsPanelOpen(false)}
+          title={argument?.counterargumentToTitle ?? "Counterargument"}
+          counterargument={counterargument}
+          containerRef={panelContainerRef}
+          triggerRef={panelTriggerRef}
+        />
       </div>
-
-      <OverlayToaster {...toasterOptions} ref={toasterRef} />
     </Layout>
   );
 }

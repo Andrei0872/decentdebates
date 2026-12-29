@@ -8,16 +8,10 @@ import { useForm } from "react-hook-form";
 import ExportContentPlugin, {
   ExportContentRefData,
 } from "@/components/RichEditor/plugins/ExportContentPlugin";
-import {
-  Callout,
-  Icon,
-  IconSize,
-  Intent,
-  OverlayToaster,
-  Position,
-  Spinner,
-  SpinnerSize,
-} from "@blueprintjs/core";
+import { Page } from "@/components/ui/Page/Page";
+import { PageHeader } from "@/components/ui/PageHeader/PageHeader";
+import { TextField } from "@/components/ui/TextField/TextField";
+import { toast } from "@/components/ui/Toast/toast";
 import { useAppDispatch, useAppSelector } from "@/utils/hooks/store";
 import {
   selectCurrentDebate,
@@ -50,13 +44,6 @@ interface CreateArgumentFormData {
   isCounterargument: boolean;
   argumentTitle: string;
 }
-
-const toasterOptions = {
-  autoFocus: false,
-  canEscapeKeyClear: true,
-  position: Position.TOP,
-  usePortal: true,
-};
 
 function NewArgumentContent() {
   const router = useRouter();
@@ -107,7 +94,6 @@ function NewArgumentContent() {
   );
 
   const exportEditorContentRef = useRef<ExportContentRefData>(null);
-  const toasterRef = useRef<OverlayToaster>(null);
 
   useEffect(() => {
     if (!crtUser) {
@@ -210,12 +196,7 @@ function NewArgumentContent() {
           : Promise.reject(new Error("Current debate is missing."));
     action
       .then((res) => {
-        toasterRef.current?.show({
-          icon: "tick-circle",
-          intent: Intent.SUCCESS,
-          message: res.message,
-          timeout: 3000,
-        });
+        toast.success(res.message);
 
         const isFirstTimeDraft = isDraftSubmit && !isUpdatingDraft;
         const isDraftSubmitted = !isDraftSubmit && isUpdatingDraft;
@@ -243,22 +224,12 @@ function NewArgumentContent() {
           return;
         }
 
-        const message = err.response.data.message;
-        toasterRef.current?.show({
-          icon: "tick-circle",
-          intent: Intent.DANGER,
-          message,
-          timeout: 2000,
-        });
+        toast.error(err.response.data.message);
 
         setTimeout(() => {
-          toasterRef.current?.show({
-            icon: "tick-circle",
-            intent: Intent.NONE,
-            message:
-              "Please try again and, if the errors persists, please contact support.",
-            timeout: 5000,
-          });
+          toast.info(
+            "Please try again and, if the error persists, please contact support.",
+          );
         }, 1000);
       });
   };
@@ -340,181 +311,159 @@ function NewArgumentContent() {
   const isUpdatingDraft = !!prefilledEditorContent;
 
   return (
-    <Layout>
-      <div className={styles.container}>
-        <section className={styles.buttons}>
+    <Page width="narrow">
+      <PageHeader
+        title={isDraft ? "Updating a draft" : "Adding a new argument"}
+        back={
           <button
-            className={`${buttonStyles.button} ${buttonStyles.secondary}`}
+            className={buttonStyles.button}
             onClick={redirectBack}
             type="button"
           >
             Back
           </button>
-        </section>
+        }
+      />
 
-        <section className={styles.titleContainer}>
-          <h2 className={styles.title}>
-            {isDraft ? <>Updating a draft</> : <>Adding a new argument</>}
+      <div role="status">{isPageReady ? null : <p>Loading…</p>}</div>
+
+      {isPageReady ? (
+        <>
+          <h2 className={styles.debateTitle}>
+            <span className={styles.debateLabel}>Debate</span>
+            {crtDebate.metadata.debateTitle}
           </h2>
-        </section>
 
-        {!isPageReady ? (
-          <Spinner
-            className={styles.loadingSpinner}
-            size={SpinnerSize.STANDARD}
-          />
-        ) : (
-          <>
-            <Callout className={styles.debateInfo}>
-              <div className={styles.debateTitleContainer}>
-                <Icon size={IconSize.LARGE} icon="document" />
-                <h3>{crtDebate?.metadata.debateTitle}</h3>
+          <form
+            className={styles.form}
+            onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+          >
+            <fieldset className={styles.side}>
+              <legend className={styles.label}>Side</legend>
+              <div className={styles.sideOptions}>
+                <label className={`${styles.option} ${styles.for}`}>
+                  <input
+                    type="radio"
+                    value={ArgumentType.PRO}
+                    {...register("argType")}
+                  />
+                  For
+                </label>
+                <label className={`${styles.option} ${styles.against}`}>
+                  <input
+                    type="radio"
+                    value={ArgumentType.CON}
+                    {...register("argType")}
+                  />
+                  Against
+                </label>
               </div>
-            </Callout>
+            </fieldset>
 
-            <section className={styles.argumentContainer}>
-              <form
-                className={styles.argumentForm}
-                onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+            <div className={styles.counterargument}>
+              <label className={styles.option}>
+                <input
+                  type="checkbox"
+                  {...register("isCounterargument", {
+                    onChange: (ev) => {
+                      if (ev.target.checked) {
+                        setCounterargument(null);
+                      }
+                    },
+                  })}
+                />
+                This is a counterargument
+              </label>
+
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor="counterargumentId">
+                  Counterargument to
+                </label>
+                <select
+                  id="counterargumentId"
+                  className={styles.select}
+                  {...register("counterargumentId")}
+                  disabled={!isCounterargument}
+                >
+                  <option value="">Select an argument</option>
+                  {debateArguments?.map((arg) => (
+                    <option key={arg.argumentId} value={arg.argumentId}>
+                      {arg.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {!!counterargumentId ? (
+                <SimpleCollapse
+                  expandOnClick={true}
+                  header={
+                    <span className={styles.counterargumentTitle}>
+                      {unexpandedArg?.title}
+                    </span>
+                  }
+                  click={expandCounterargument}
+                >
+                  {counterargument ? (
+                    <DebateArgumentCard
+                      isExpanded={true}
+                      debateArgumentData={counterargument}
+                    />
+                  ) : (
+                    <p role="status">Loading…</p>
+                  )}
+                </SimpleCollapse>
+              ) : null}
+            </div>
+
+            <TextField label="Title" {...register("argumentTitle")} />
+
+            {isArgumentEditorReady ? (
+              <div className={styles.field}>
+                <span className={styles.label}>Your argument</span>
+                <RichEditor
+                  label="Your argument"
+                  containerClassName={styles.editor}
+                  additionalPlugins={
+                    <ExportContentPlugin ref={exportEditorContentRef} />
+                  }
+                  configOptions={
+                    prefilledEditorContent
+                      ? { editorState: prefilledEditorContent }
+                      : undefined
+                  }
+                />
+              </div>
+            ) : null}
+
+            <div className={styles.actions}>
+              <button
+                className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.contained}`}
+                type="submit"
               >
-                <div className={styles.argumentType}>
-                  <div className={styles.radioGroup}>
-                    <label
-                      className={`${styles.argTypeLabel} ${styles.labelPRO}`}
-                      htmlFor="pro"
-                    >
-                      Pro
-                    </label>
-                    <input
-                      type="radio"
-                      id="pro"
-                      value="PRO"
-                      {...register("argType")}
-                    />
-                  </div>
-                  <div className={styles.radioGroup}>
-                    <label
-                      className={`${styles.argTypeLabel} ${styles.labelCON}`}
-                      htmlFor="con"
-                    >
-                      Con
-                    </label>
-                    <input
-                      type="radio"
-                      id="con"
-                      value="CON"
-                      {...register("argType")}
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.counterargumentCheck}>
-                  <input
-                    className={styles.counterargumentCheckInput}
-                    id="counterargumentCheck"
-                    type="checkbox"
-                    {...register("isCounterargument", {
-                      onChange: (ev) => {
-                        if (ev.target.checked) {
-                          setCounterargument(null);
-                        }
-                      },
-                    })}
-                  />
-                  <div
-                    className={`${styles.counterargumentSelect} ${isCounterargument ? "" : styles.isDisabled}`}
-                  >
-                    <label htmlFor="counterargumentCheck">
-                      is counterargument for
-                    </label>
-                    <select
-                      className={styles.counterargumentSelectInput}
-                      {...register("counterargumentId")}
-                      disabled={!isCounterargument}
-                    >
-                      <option value="">Select counterargument</option>
-                      {debateArguments?.map((arg) => (
-                        <option key={arg.argumentId} value={arg.argumentId}>
-                          {arg.title}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {!!counterargumentId ? (
-                  <SimpleCollapse
-                    expandOnClick={true}
-                    header={
-                      <p className={styles.counterargumentTitle}>
-                        {unexpandedArg?.title}
-                      </p>
-                    }
-                    click={expandCounterargument}
-                  >
-                    {counterargument ? (
-                      <DebateArgumentCard
-                        isExpanded={true}
-                        debateArgumentData={counterargument}
-                      />
-                    ) : (
-                      <p>Loading..</p>
-                    )}
-                  </SimpleCollapse>
-                ) : null}
-
-                <div className={styles.argumentTitle}>
-                  <input
-                    {...register("argumentTitle")}
-                    type="text"
-                    placeholder="arg title"
-                  />
-                </div>
-
-                {isArgumentEditorReady ? (
-                  <RichEditor
-                    containerClassName={styles.argumentEditorContainer}
-                    additionalPlugins={
-                      <ExportContentPlugin ref={exportEditorContentRef} />
-                    }
-                    configOptions={
-                      prefilledEditorContent
-                        ? { editorState: prefilledEditorContent }
-                        : undefined
-                    }
-                  />
-                ) : null}
-
-                <div className={styles.argumentButtons}>
-                  <button
-                    className={`${buttonStyles.button} ${buttonStyles.success} ${buttonStyles.contained}`}
-                    type="submit"
-                  >
-                    Submit
-                  </button>
-                  <button
-                    className={`${buttonStyles.button} ${isUpdatingDraft ? `${buttonStyles.primary} ${buttonStyles.outlined}` : `${buttonStyles.warning} ${buttonStyles.outlined}`}`}
-                    data-is-draft={true}
-                    type="submit"
-                  >
-                    {isUpdatingDraft ? "Update" : "Save"} Draft
-                  </button>
-                </div>
-              </form>
-            </section>
-          </>
-        )}
-
-        <OverlayToaster {...toasterOptions} ref={toasterRef} />
-      </div>
-    </Layout>
+                Submit
+              </button>
+              <button
+                className={`${buttonStyles.button} ${buttonStyles.outlined}`}
+                data-is-draft={true}
+                type="submit"
+              >
+                {isUpdatingDraft ? "Update" : "Save"} Draft
+              </button>
+            </div>
+          </form>
+        </>
+      ) : null}
+    </Page>
   );
 }
 
 export default function NewArgument() {
   return (
-    <Suspense>
-      <NewArgumentContent />
-    </Suspense>
+    <Layout>
+      <Suspense>
+        <NewArgumentContent />
+      </Suspense>
+    </Layout>
   );
 }

@@ -12,6 +12,7 @@
     "base.js",
     "node.js",
     "next.js",
+    "pool-connect.js",
     "process-env.js"
   ],
   "scripts": {

@@ -7,6 +7,7 @@ import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import { editorConfig } from "./config";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
+import LinkEditorPlugin from "./plugins/LinkEditorPlugin";
 import ToolbarPlugin from "./plugins/ToolbarPlugin";
 import { ListPlugin } from "@lexical/react/LexicalListPlugin";
 import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
@@ -22,34 +23,49 @@ function Placeholder() {
   );
 }
 
+const readOnlyAttributes = {
+  role: "presentation",
+  "aria-readonly": undefined,
+  "aria-autocomplete": undefined,
+};
+
 interface Props {
   additionalPlugins?: ReactNode;
   configOptions?: Partial<InitialConfigType>;
   containerClassName?: string;
   placeholder?: JSX.Element;
+  label?: string;
 }
 function RichEditor(props: Props) {
-  const shouldDisplayToolbar = (props.configOptions?.editable ?? true) === true;
+  const isEditable = (props.configOptions?.editable ?? true) === true;
 
   return (
     <LexicalComposer
       initialConfig={{ ...editorConfig, ...props.configOptions }}
     >
       <div className={`${styles.container} ${props.containerClassName ?? ""}`}>
-        {shouldDisplayToolbar ? <ToolbarPlugin /> : null}
+        {isEditable ? <ToolbarPlugin /> : null}
         <div className={styles.inner}>
           <RichTextPlugin
-            contentEditable={<ContentEditable className={styles.input} />}
+            contentEditable={
+              <ContentEditable
+                className={styles.input}
+                {...(isEditable
+                  ? { ariaLabel: props.label ?? "Text", ariaMultiline: true }
+                  : readOnlyAttributes)}
+              />
+            }
             placeholder={props.placeholder ?? <Placeholder />}
             ErrorBoundary={LexicalErrorBoundary}
           />
-          <AutoFocusPlugin />
+          {isEditable ? <AutoFocusPlugin /> : null}
           <ListPlugin />
           <HistoryPlugin />
           <LinkPlugin />
           <MarkdownShortcutPlugin transformers={TRANSFORMERS} />
           {props.additionalPlugins || null}
         </div>
+        {isEditable ? <LinkEditorPlugin /> : null}
       </div>
     </LexicalComposer>
   );
