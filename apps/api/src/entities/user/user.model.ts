@@ -47,8 +47,9 @@ export type UserActivity = UserActivityDebate | UserActivityArgument;
 
 export type UserCookieData = Pick<User, "id" | "role" | "username">;
 
-export const getPublicUser = (u: User): PublicUser => {
-  const { password, ...rest } = u;
-
-  return rest;
-};
+export const getPublicUser = (u: User): PublicUser => ({
+  id: u.id,
+  username: u.username,
+  email: u.email,
+  role: u.role,
+});

@@ -36,7 +36,7 @@ export class AuthController {
     (req as any).session.user = this.authService.getUserCookieFields(user);
 
     return res.status(HttpStatus.CREATED).json({
-      message: "User successfully registered.",
+      data: getPublicUser(user),
     });
   }
 
