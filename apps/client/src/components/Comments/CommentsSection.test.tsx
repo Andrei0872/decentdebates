@@ -2,39 +2,9 @@ import { ComponentProps } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { createEditorContent } from "@/test-utils/editor-content";
 import { Comment } from "@/types/comment";
 import CommentsSection from "./CommentsSection";
-
-const createContent = (text: string) =>
-  JSON.stringify({
-    root: {
-      children: [
-        {
-          children: [
-            {
-              detail: 0,
-              format: 0,
-              mode: "normal",
-              style: "",
-              text,
-              type: "text",
-              version: 1,
-            },
-          ],
-          direction: null,
-          format: "",
-          indent: 0,
-          type: "paragraph",
-          version: 1,
-        },
-      ],
-      direction: null,
-      format: "",
-      indent: 0,
-      type: "root",
-      version: 1,
-    },
-  });
 
 const createComment = (
   commentId: number,
@@ -45,7 +15,7 @@ const createComment = (
   commentId,
   commenterId,
   commenterUsername,
-  content: createContent(text),
+  content: createEditorContent(text),
   createdAt: "2026-03-23T11:40:00.000Z",
   modifiedAt: "2026-03-23T11:40:00.000Z",
 });
