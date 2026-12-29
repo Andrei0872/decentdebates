@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import formStyles from "../shared/form.module.scss";
 import { TextField } from "../ui/TextField/TextField";
-import buttonStyles from "@/styles/shared/button.module.scss";
+import { Button } from "@/components/ui/Button/Button";
 import styles from "./Login.module.scss";
 
 export interface LoginData {
@@ -57,12 +57,9 @@ function Login() {
         autoComplete="current-password"
         {...register("password")}
       />
-      <button
-        className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.contained} ${styles.submit}`}
-        type="submit"
-      >
+      <Button variant="primary" className={styles.submit} type="submit">
         Log in
-      </button>
+      </Button>
     </form>
   );
 }

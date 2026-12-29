@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import formStyles from "../shared/form.module.scss";
 import styles from "./Register.module.scss";
 import { TextField } from "../ui/TextField/TextField";
-import buttonStyles from "@/styles/shared/button.module.scss";
+import { Button } from "@/components/ui/Button/Button";
 
 export interface RegisterData {
   email: string;
@@ -50,12 +50,9 @@ function Register() {
         autoComplete="new-password"
         {...register("password")}
       />
-      <button
-        className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.contained} ${styles.submit}`}
-        type="submit"
-      >
+      <Button variant="primary" className={styles.submit} type="submit">
         Register
-      </button>
+      </Button>
     </form>
   );
 }

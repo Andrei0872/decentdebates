@@ -3,7 +3,7 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { $getSelection, $isRangeSelection } from "lexical";
 import { KeyboardEvent, useEffect, useRef, useState } from "react";
 import { TextField } from "@/components/ui/TextField/TextField";
-import buttonStyles from "@/styles/shared/button.module.scss";
+import { Button } from "@/components/ui/Button/Button";
 import styles from "./LinkEditorPlugin.module.scss";
 import { $getSelectedLink } from "./selection";
 
@@ -73,9 +73,7 @@ export default function LinkEditorPlugin() {
             onChange={(event) => setDraftUrl(event.target.value)}
             onKeyDown={onKeyDown}
           />
-          <button type="button" className={buttonStyles.button} onClick={save}>
-            Save link
-          </button>
+          <Button onClick={save}>Save link</Button>
         </>
       ) : (
         <>
@@ -87,13 +85,7 @@ export default function LinkEditorPlugin() {
           >
             {linkUrl}
           </a>
-          <button
-            type="button"
-            className={buttonStyles.button}
-            onClick={() => setDraftUrl(linkUrl)}
-          >
-            Edit link
-          </button>
+          <Button onClick={() => setDraftUrl(linkUrl)}>Edit link</Button>
         </>
       )}
     </div>

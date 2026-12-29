@@ -1,13 +1,45 @@
-import { useState } from "react";
+import { FormEvent, useState } from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import SimpleCollapse from "../SimpleCollapse/SimpleCollapse";
+import { Button } from "./Button/Button";
+import { ButtonLink } from "./Button/ButtonLink";
 import { Dialog } from "./Dialog/Dialog";
 import { Menu } from "./Menu/Menu";
 import { TextField } from "./TextField/TextField";
 import { toast } from "./Toast/toast";
 import { Toaster } from "./Toast/Toaster";
+
+describe("Button", () => {
+  it("submits a form only when its type is submit", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn((event: FormEvent) => event.preventDefault());
+    render(
+      <form onSubmit={onSubmit}>
+        <Button>Cancel</Button>
+        <Button type="submit">Save</Button>
+      </form>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
+});
+
+describe("ButtonLink", () => {
+  it("is a link to its destination", () => {
+    render(<ButtonLink href="/debates">See debates</ButtonLink>);
+
+    expect(screen.getByRole("link", { name: "See debates" })).toHaveAttribute(
+      "href",
+      "/debates",
+    );
+  });
+});
 
 describe("Menu", () => {
   const renderMenu = () => {

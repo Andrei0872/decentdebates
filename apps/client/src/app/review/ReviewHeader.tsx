@@ -1,7 +1,7 @@
 import { useRouter } from "next/navigation";
 import { ReactNode } from "react";
 import { PageHeader } from "@/components/ui/PageHeader/PageHeader";
-import buttonStyles from "@/styles/shared/button.module.scss";
+import { Button } from "@/components/ui/Button/Button";
 
 interface Props {
   title: string;
@@ -17,15 +17,7 @@ export function ReviewHeader({ title, meta, actions }: Props) {
       title={title}
       meta={meta}
       actions={actions}
-      back={
-        <button
-          className={buttonStyles.button}
-          onClick={() => router.back()}
-          type="button"
-        >
-          Back
-        </button>
-      }
+      back={<Button onClick={() => router.back()}>Back</Button>}
     />
   );
 }

@@ -29,7 +29,8 @@ import { useRouter, useParams, usePathname } from "next/navigation";
 import { useAppDispatch, useAppSelector } from "@/utils/hooks/store";
 import { fetchArgument } from "@/utils/api/debate";
 import { selectCurrentUser } from "@/store/slices/user.slice";
-import buttonStyles from "@/styles/shared/button.module.scss";
+import { Button } from "@/components/ui/Button/Button";
+import { ButtonLink } from "@/components/ui/Button/ButtonLink";
 
 interface Props {
   debateInfo: CurrentDebate;
@@ -239,15 +240,10 @@ export function DebatePageClient({ debateInfo }: Props) {
           actions={
             isAuthenticatedUser ? (
               <>
-                <Link
-                  className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.contained} ${styles.linkButton}`}
-                  href={`${pathname}/new-argument`}
-                >
+                <ButtonLink variant="primary" href={`${pathname}/new-argument`}>
                   Add an argument
-                </Link>
-                <button className={buttonStyles.button} type="button">
-                  Subscribe to discussion
-                </button>
+                </ButtonLink>
+                <Button>Subscribe to discussion</Button>
               </>
             ) : null
           }
@@ -267,13 +263,9 @@ export function DebatePageClient({ debateInfo }: Props) {
           </div>
           {isInspectingCounterargumentsOfArg ? (
             <>
-              <button
-                className={buttonStyles.button}
-                onClick={disableInspectCounterargumentsMode}
-                type="button"
-              >
+              <Button onClick={disableInspectCounterargumentsMode}>
                 Show all arguments
-              </button>
+              </Button>
               <nav className={styles.breadcrumbs} aria-label="Argument thread">
                 <ol>
                   {threadArguments.map((arg, index) => (

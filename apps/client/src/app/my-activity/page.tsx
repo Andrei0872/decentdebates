@@ -7,7 +7,7 @@ import DebateCard from "@/components/UserActivity/DebateCard/DebateCard";
 import { Page } from "@/components/ui/Page/Page";
 import { PageHeader } from "@/components/ui/PageHeader/PageHeader";
 import styles from "./MyActivity.module.scss";
-import buttonStyles from "@/styles/shared/button.module.scss";
+import { Button } from "@/components/ui/Button/Button";
 import { ActivityTypes, CardTypes, UserActivity } from "@/types/user";
 import { fetchUserActivity } from "@/utils/api/user";
 import { useRouter } from "next/navigation";
@@ -58,15 +58,7 @@ function MyActivity() {
       <Page>
         <PageHeader
           title="My Activity"
-          actions={
-            <button
-              className={buttonStyles.button}
-              onClick={() => router.back()}
-              type="button"
-            >
-              Back
-            </button>
-          }
+          actions={<Button onClick={() => router.back()}>Back</Button>}
         />
 
         <div className={styles.sections}>

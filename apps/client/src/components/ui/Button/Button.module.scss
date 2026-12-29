@@ -10,7 +10,13 @@
   color: var(--color-text);
   font-weight: 600;
   line-height: var(--leading-tight);
+  text-decoration: none;
   cursor: pointer;
+
+  &:hover {
+    color: var(--color-text);
+    text-decoration: none;
+  }
 
   &:hover:not(:disabled) {
     background: var(--color-line);
@@ -22,8 +28,7 @@
   }
 }
 
-.button.primary.contained,
-.button.success.contained {
+.button.primary {
   border-color: var(--color-action);
   background: var(--color-action);
   color: var(--color-on-action);
@@ -37,10 +42,4 @@
 .button.danger {
   border-color: var(--color-danger);
   color: var(--color-danger);
-}
-
-.button.outlined,
-.button.secondary,
-.button.warning {
-  border-color: var(--color-border);
 }

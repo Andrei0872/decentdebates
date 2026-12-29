@@ -11,7 +11,7 @@ import { TextField } from "@/components/ui/TextField/TextField";
 import { toast } from "@/components/ui/Toast/toast";
 import { useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import buttonStyles from "@/styles/shared/button.module.scss";
+import { Button } from "@/components/ui/Button/Button";
 import Tags, { TagsRef } from "@/components/Tags/Tags";
 import {
   createDebate,
@@ -84,13 +84,9 @@ export function DebatesClient(props: Props) {
           title="Debates"
           actions={
             user ? (
-              <button
-                className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.contained}`}
-                type="button"
-                onClick={startDebate}
-              >
+              <Button variant="primary" onClick={startDebate}>
                 Start a debate
-              </button>
+              </Button>
             ) : null
           }
         />
@@ -130,12 +126,9 @@ export function DebatesClient(props: Props) {
             debateTags={debateTags}
           />
 
-          <button
-            className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.contained} ${styles.submit}`}
-            type="submit"
-          >
+          <Button variant="primary" className={styles.submit} type="submit">
             Submit
-          </button>
+          </Button>
         </form>
       </Dialog>
     </Layout>

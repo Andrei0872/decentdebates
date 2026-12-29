@@ -1,7 +1,7 @@
 import { Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Menu } from "@/components/ui/Menu/Menu";
-import buttonStyles from "@/styles/shared/button.module.scss";
+import { Button } from "@/components/ui/Button/Button";
 import { Comment as IComment } from "@/types/comment";
 import Comment, { CommentRef } from "./Comment";
 import styles from "./CommentsSection.module.scss";
@@ -133,20 +133,12 @@ function CommentsSection(props: Props) {
 
                 {isEditing ? (
                   <div className={styles.actions}>
-                    <button
-                      className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.contained}`}
-                      type="button"
-                      onClick={() => saveEdits(c)}
-                    >
+                    <Button variant="primary" onClick={() => saveEdits(c)}>
                       Save edits
-                    </button>
-                    <button
-                      className={`${buttonStyles.button} ${buttonStyles.danger}`}
-                      type="button"
-                      onClick={() => cancelEditing(c)}
-                    >
+                    </Button>
+                    <Button variant="danger" onClick={() => cancelEditing(c)}>
                       Cancel edits
-                    </button>
+                    </Button>
                   </div>
                 ) : null}
               </li>
@@ -167,14 +159,13 @@ function CommentsSection(props: Props) {
             label="Add a comment"
           />
           <div className={styles.actions}>
-            <button
-              className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.contained}`}
+            <Button
+              variant="primary"
               disabled={!!editingCommentId}
-              type="button"
               onClick={addComment}
             >
               Add comment
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}

@@ -5,7 +5,7 @@ import { TextField } from "../ui/TextField/TextField";
 import SimpleCollapse from "../SimpleCollapse/SimpleCollapse";
 import Tags, { TagsRef } from "../Tags/Tags";
 import styles from "./DebateFilters.module.scss";
-import buttonStyles from "@/styles/shared/button.module.scss";
+import { Button } from "@/components/ui/Button/Button";
 import { useForm } from "react-hook-form";
 
 const SEARCH_DEBOUNCE_MS = 500;
@@ -104,13 +104,9 @@ function DebateFilters(props: Props) {
             </label>
           </fieldset>
 
-          <button
-            onClick={applyFilters}
-            className={`${buttonStyles.button} ${buttonStyles.outlined} ${styles.apply}`}
-            type="button"
-          >
+          <Button onClick={applyFilters} className={styles.apply}>
             Apply filters
-          </button>
+          </Button>
         </div>
       </SimpleCollapse>
     </div>

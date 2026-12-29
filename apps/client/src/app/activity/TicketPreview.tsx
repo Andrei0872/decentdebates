@@ -1,4 +1,3 @@
-import Link from "next/link";
 import RichEditor from "@/components/RichEditor/RichEditor";
 import { Dialog } from "@/components/ui/Dialog/Dialog";
 import {
@@ -7,7 +6,7 @@ import {
   ModeratorActivity,
 } from "@/dtos/moderator/get-activity.dto";
 import styles from "./ModeratorActivity.module.scss";
-import buttonStyles from "@/styles/shared/button.module.scss";
+import { ButtonLink } from "@/components/ui/Button/ButtonLink";
 import { reviewPath } from "./board";
 import { TicketType } from "./TicketType";
 
@@ -46,12 +45,13 @@ export function TicketPreview({ ticket, onClose }: Props) {
             />
           ) : null}
           {ticket.boardList !== BoardLists.PENDING ? (
-            <Link
+            <ButtonLink
               href={reviewPath(ticket)}
-              className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.contained} ${styles.reviewLink}`}
+              variant="primary"
+              className={styles.reviewLink}
             >
               Open review
-            </Link>
+            </ButtonLink>
           ) : null}
         </div>
       ) : null}

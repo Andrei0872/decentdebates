@@ -34,7 +34,7 @@ import {
 import { getCorrespondingCounterargumentType } from "@/utils/debate";
 import { selectCurrentUser, setCurrentUser } from "@/store/slices/user.slice";
 import { getDebateDTO } from "@/dtos/debate/get-debate.dto";
-import buttonStyles from "@/styles/shared/button.module.scss";
+import { Button } from "@/components/ui/Button/Button";
 import SimpleCollapse from "@/components/SimpleCollapse/SimpleCollapse";
 import { useWatch } from "react-hook-form";
 
@@ -314,15 +314,7 @@ function NewArgumentContent() {
     <Page width="narrow">
       <PageHeader
         title={isDraft ? "Updating a draft" : "Adding a new argument"}
-        back={
-          <button
-            className={buttonStyles.button}
-            onClick={redirectBack}
-            type="button"
-          >
-            Back
-          </button>
-        }
+        back={<Button onClick={redirectBack}>Back</Button>}
       />
 
       <div role="status">{isPageReady ? null : <p>Loading…</p>}</div>
@@ -437,19 +429,12 @@ function NewArgumentContent() {
             ) : null}
 
             <div className={styles.actions}>
-              <button
-                className={`${buttonStyles.button} ${buttonStyles.primary} ${buttonStyles.contained}`}
-                type="submit"
-              >
+              <Button variant="primary" type="submit">
                 Submit
-              </button>
-              <button
-                className={`${buttonStyles.button} ${buttonStyles.outlined}`}
-                data-is-draft={true}
-                type="submit"
-              >
+              </Button>
+              <Button data-is-draft={true} type="submit">
                 {isUpdatingDraft ? "Update" : "Save"} Draft
-              </button>
+              </Button>
             </div>
           </form>
         </>

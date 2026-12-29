@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import buttonStyles from "@/styles/shared/button.module.scss";
+import { Button } from "@/components/ui/Button/Button";
 
 interface Props {
   isEditing: boolean;
@@ -21,23 +21,18 @@ export function EditActions(props: Props) {
 
   return (
     <>
-      <button
+      <Button
         ref={mainButtonRef}
-        className={`${buttonStyles.button} ${isEditing ? `${buttonStyles.primary} ${buttonStyles.contained}` : ""}`}
+        variant={isEditing ? "primary" : undefined}
         onClick={isEditing ? onSave : onEdit}
-        type="button"
       >
         {isEditing ? "Save changes" : editLabel}
-      </button>
+      </Button>
 
       {isEditing ? (
-        <button
-          className={`${buttonStyles.button} ${buttonStyles.danger}`}
-          onClick={cancel}
-          type="button"
-        >
+        <Button variant="danger" onClick={cancel}>
           Cancel changes
-        </button>
+        </Button>
       ) : null}
     </>
   );
