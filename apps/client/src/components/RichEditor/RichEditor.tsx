@@ -7,6 +7,7 @@ import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import { editorConfig } from "./config";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
+import LinkEditorPlugin from "./plugins/LinkEditorPlugin";
 import ToolbarPlugin from "./plugins/ToolbarPlugin";
 import { ListPlugin } from "@lexical/react/LexicalListPlugin";
 import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
@@ -64,6 +65,7 @@ function RichEditor(props: Props) {
           <MarkdownShortcutPlugin transformers={TRANSFORMERS} />
           {props.additionalPlugins || null}
         </div>
+        {isEditable ? <LinkEditorPlugin /> : null}
       </div>
     </LexicalComposer>
   );
