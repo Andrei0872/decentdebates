@@ -57,7 +57,7 @@ export class UserService {
         role,
         password
       from "user" u
-      where u.username = $1 or u.email = $1;
+      where lower(u.username) = lower($1) or lower(u.email) = lower($1);
     `;
     const values = [emailOrUsername];
 
