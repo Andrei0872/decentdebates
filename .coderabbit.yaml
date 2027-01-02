@@ -1,0 +1,59 @@
+reviews:
+  profile: quiet
+  in_progress_fortune: false
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  suggested_labels: false
+  suggested_reviewers: false
+  related_issues: false
+  related_prs: false
+  high_level_summary: false
+  review_details: true
+  path_filters:
+    - "!infra/o11y/grafana/dashboards/**"
+  path_instructions:
+    - path: "**/*"
+      instructions: |
+        Report a finding only if you can name the input or state that triggers it and the wrong result that follows. Put both in the comment.
+        Before reporting, read the callers and the surrounding code. If a guard, a type or an existing test already rules the problem out, do not report it.
+        If a finding depends on something you could not verify, leave it out.
+        Do not comment on formatting, naming, import order, missing comments or docstrings, or anything ESLint, Prettier or the TypeScript compiler reports. CI runs them.
+        Do not suggest refactors or optional improvements unless the current code is incorrect.
+        Report a repeated problem once and list the other locations.
+    - path: "apps/api/src/**/*.ts"
+      instructions: |
+        Routes require a session by default. Flag a route newly marked with SetMetadata("skipAuth", true) that returns or changes user-specific data.
+        Flag a handler that reads or changes a resource by id without checking that the current user may access it.
+    - path: "{apps/api,apps/notification-worker,packages/db}/**/*.ts"
+      instructions: |
+        Database access is raw pg by design. Do not suggest an ORM.
+        Flag request data concatenated into SQL instead of passed as a parameter.
+        Flag several writes that must succeed together but do not run inside withTransaction().
+    - path: "apps/notification-worker/src/**/*.ts"
+      instructions: |
+        BullMQ can run a job more than once. Flag a job handler whose retry would create duplicate rows or duplicate notifications.
+    - path: "packages/db/migrations/**"
+      instructions: |
+        Flag changes that lose data, hold a long lock on a populated table, or break the previously deployed version of the API or the worker.
+    - path: "**/*.{spec,int-spec,e2e-spec,test}.{ts,tsx}"
+      instructions: |
+        Flag a test that would still pass if the behavior it names were broken, and a test that depends on timing or on the order of other tests.
+        Do not ask for more coverage in general. Name the specific untested case that could fail.
+  tools:
+    eslint:
+      enabled: false
+    biome:
+      enabled: false
+    oxc:
+      enabled: false
+    languagetool:
+      enabled: false
+    markdownlint:
+      enabled: false
+  pre_merge_checks:
+    title:
+      mode: "off"
+    description:
+      mode: "off"
+chat:
+  art: false
