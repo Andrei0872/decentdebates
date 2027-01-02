@@ -2,6 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 import { RefObject, useSyncExternalStore } from "react";
 import RichEditor from "@/components/RichEditor/RichEditor";
+import { ErrorMessage } from "@/components/shared/ErrorMessage";
 import { DebateArgument } from "@/store/slices/debates.slice";
 import styles from "./ReviewArgument.module.scss";
 
@@ -18,13 +19,21 @@ interface Props {
   onClose: () => void;
   title: string;
   counterargument: DebateArgument | null;
+  hasLoadError: boolean;
   containerRef: RefObject<HTMLDivElement | null>;
   triggerRef: RefObject<HTMLButtonElement | null>;
 }
 
 export function CounterargumentPanel(props: Props) {
-  const { isOpen, onClose, title, counterargument, containerRef, triggerRef } =
-    props;
+  const {
+    isOpen,
+    onClose,
+    title,
+    counterargument,
+    hasLoadError,
+    containerRef,
+    triggerRef,
+  } = props;
 
   const isSideBySide = useSyncExternalStore(
     subscribe,
@@ -63,6 +72,11 @@ export function CounterargumentPanel(props: Props) {
                 editorState: counterargument.content,
               }}
             />
+          ) : hasLoadError ? (
+            <ErrorMessage>
+              The argument could not be loaded. Close this panel and open it
+              again to retry.
+            </ErrorMessage>
           ) : (
             <p role="status">Loading...</p>
           )}

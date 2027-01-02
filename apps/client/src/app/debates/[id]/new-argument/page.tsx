@@ -13,8 +13,12 @@ import { PageHeader } from "@/components/ui/PageHeader/PageHeader";
 import { TextField } from "@/components/ui/TextField/TextField";
 import { toast } from "@/components/ui/Toast/toast";
 import { useAppDispatch, useAppSelector } from "@/utils/hooks/store";
+import { useRequiredUser } from "@/utils/hooks/use-required-user";
+import { getErrorMessage, getErrorStatus } from "@/utils/api/error";
+import { ErrorMessage } from "@/components/shared/ErrorMessage";
 import {
   selectCurrentDebate,
+  CurrentDebate,
   DebateArgument,
   ArgumentType,
   setCurrentDebate,
@@ -32,11 +36,16 @@ import {
   updateDraft,
 } from "@/utils/api/debate";
 import { getCorrespondingCounterargumentType } from "@/utils/debate";
-import { selectCurrentUser, setCurrentUser } from "@/store/slices/user.slice";
+import { setCurrentUser } from "@/store/slices/user.slice";
 import { getDebateDTO } from "@/dtos/debate/get-debate.dto";
 import { Button } from "@/components/ui/Button/Button";
 import SimpleCollapse from "@/components/SimpleCollapse/SimpleCollapse";
 import { useWatch } from "react-hook-form";
+
+interface CounterargumentResult {
+  argumentId: number;
+  argument: DebateArgument | null;
+}
 
 interface CreateArgumentFormData {
   counterargumentId?: number;
@@ -58,13 +67,13 @@ function NewArgumentContent() {
   const parsedDraftId = draftId ? Number(draftId) : null;
 
   const crtDebate = useAppSelector(selectCurrentDebate);
-  const crtUser = useAppSelector(selectCurrentUser);
+  const isLoggedIn = !!useRequiredUser();
 
   const dispatch = useAppDispatch();
   const isDraft = !!draftId && !Number.isNaN(+draftId);
   const currentDebateId = crtDebate?.metadata.debateId;
 
-  const { register, handleSubmit, setValue, control } =
+  const { register, handleSubmit, getValues, setValue, control } =
     useForm<CreateArgumentFormData>({
       defaultValues: {
         argType: ArgumentType.PRO,
@@ -80,12 +89,10 @@ function NewArgumentContent() {
       },
     });
 
-  const [isCounterargumentExpanded, setIsCounterargumentExpanded] = useState(
-    () => isCounterargumentExplicit,
-  );
-  const [counterargument, setCounterargument] = useState<DebateArgument | null>(
-    null,
-  );
+  const [isCounterargumentExpanded, setIsCounterargumentExpanded] =
+    useState(false);
+  const [counterargumentResult, setCounterargumentResult] =
+    useState<CounterargumentResult | null>(null);
   const [prefilledEditorContent, setPrefilledEditorContent] = useState<
     null | string
   >(null);
@@ -96,25 +103,10 @@ function NewArgumentContent() {
   const exportEditorContentRef = useRef<ExportContentRefData>(null);
 
   useEffect(() => {
-    if (!crtUser) {
-      router.push("/");
+    if (!isLoggedIn) {
       return;
     }
 
-    if (isCounterargumentExplicit) {
-      setTimeout(() => {
-        setValue("counterargumentId", +counterargumentIdParam!);
-      }, 0);
-    }
-  }, [
-    counterargumentIdParam,
-    crtUser,
-    isCounterargumentExplicit,
-    router,
-    setValue,
-  ]);
-
-  useEffect(() => {
     if (!debateId || Number.isNaN(+debateId)) {
       router.push("/debates");
       return;
@@ -127,9 +119,7 @@ function NewArgumentContent() {
           dispatch(setCurrentDebate(getDebateDTO(debate)));
 
           if (draft.counterargumentTo) {
-            setTimeout(() => {
-              setValue("counterargumentId", draft.counterargumentTo!);
-            }, 0);
+            setValue("counterargumentId", draft.counterargumentTo);
             setValue("isCounterargument", true);
           }
 
@@ -146,12 +136,35 @@ function NewArgumentContent() {
 
     fetchDebateById(+debateId)
       .then((d) => {
-        dispatch(setCurrentDebate(getDebateDTO(d)));
+        const debate: CurrentDebate = getDebateDTO(d);
+
+        if (counterargumentIdParam && !getValues("argType")) {
+          const opposedArgument = debate.args.find(
+            (a) => +a.argumentId === +counterargumentIdParam,
+          );
+          setValue(
+            "argType",
+            getCorrespondingCounterargumentType(opposedArgument) ??
+              ArgumentType.PRO,
+          );
+        }
+
+        dispatch(setCurrentDebate(debate));
       })
       .catch(() => {
         router.push("/debates");
       });
-  }, [debateId, dispatch, draftId, isDraft, router, setValue, parsedDraftId]);
+  }, [
+    counterargumentIdParam,
+    debateId,
+    dispatch,
+    getValues,
+    isDraft,
+    isLoggedIn,
+    parsedDraftId,
+    router,
+    setValue,
+  ]);
 
   const onSubmit = (
     formData: CreateArgumentFormData,
@@ -217,14 +230,14 @@ function NewArgumentContent() {
           }
         }, 1500);
       })
-      .catch((err) => {
-        if (err?.response.status === 401) {
+      .catch((err: unknown) => {
+        if (getErrorStatus(err) === 401) {
           dispatch(setCurrentUser(null));
           router.push("/");
           return;
         }
 
-        toast.error(err.response.data.message);
+        toast.error(getErrorMessage(err));
 
         setTimeout(() => {
           toast.info(
@@ -248,15 +261,14 @@ function NewArgumentContent() {
     ? watchedCounterargumentId
     : false;
   const argType = useWatch({ control, name: "argType" });
+  const argTypeField = register("argType", {
+    onChange: () => setValue("counterargumentId", undefined),
+  });
   const isPageReady = !!crtDebate;
 
   const debateArguments = useMemo(() => {
     return crtDebate?.args.filter((arg) => arg.argumentType !== argType);
   }, [argType, crtDebate?.args]);
-
-  useEffect(() => {
-    setValue("counterargumentId", undefined);
-  }, [argType, setValue]);
 
   useEffect(() => {
     if (!isCounterargument) {
@@ -265,39 +277,31 @@ function NewArgumentContent() {
   }, [isCounterargument, setValue]);
 
   useEffect(() => {
-    if (!counterargumentId) {
+    if (!counterargumentId || !currentDebateId || !isCounterargumentExpanded) {
       return;
     }
-    if (isCounterargumentExpanded) {
-      if (!currentDebateId) {
-        return;
+
+    let isStale = false;
+    const showResult = (argument: DebateArgument | null) => {
+      if (!isStale) {
+        setCounterargumentResult({ argumentId: +counterargumentId, argument });
       }
-      fetchArgument(currentDebateId, counterargumentId).then((arg) =>
-        setCounterargument(arg),
-      );
-    }
+    };
+
+    fetchArgument(currentDebateId, counterargumentId)
+      .then(showResult)
+      .catch(() => showResult(null));
+
+    return () => {
+      isStale = true;
+    };
   }, [counterargumentId, currentDebateId, isCounterargumentExpanded]);
 
-  const expandCounterargument = async () => {
-    setIsCounterargumentExpanded(!isCounterargumentExpanded);
-
-    if (isCounterargumentExpanded) {
-      return;
-    }
-
-    if (!!counterargument) {
-      return;
-    }
-
-    if (counterargumentId) {
-      if (!currentDebateId) {
-        return;
-      }
-      fetchArgument(currentDebateId, counterargumentId).then((arg) =>
-        setCounterargument(arg),
-      );
-    }
-  };
+  const loadedCounterargument =
+    counterargumentId &&
+    counterargumentResult?.argumentId === +counterargumentId
+      ? counterargumentResult
+      : null;
 
   const unexpandedArg = useMemo(() => {
     if (!counterargumentId) {
@@ -337,7 +341,7 @@ function NewArgumentContent() {
                   <input
                     type="radio"
                     value={ArgumentType.PRO}
-                    {...register("argType")}
+                    {...argTypeField}
                   />
                   For
                 </label>
@@ -345,7 +349,7 @@ function NewArgumentContent() {
                   <input
                     type="radio"
                     value={ArgumentType.CON}
-                    {...register("argType")}
+                    {...argTypeField}
                   />
                   Against
                 </label>
@@ -354,16 +358,7 @@ function NewArgumentContent() {
 
             <div className={styles.counterargument}>
               <label className={styles.option}>
-                <input
-                  type="checkbox"
-                  {...register("isCounterargument", {
-                    onChange: (ev) => {
-                      if (ev.target.checked) {
-                        setCounterargument(null);
-                      }
-                    },
-                  })}
-                />
+                <input type="checkbox" {...register("isCounterargument")} />
                 This is a counterargument
               </label>
 
@@ -375,6 +370,7 @@ function NewArgumentContent() {
                   id="counterargumentId"
                   className={styles.select}
                   {...register("counterargumentId")}
+                  value={watchedCounterargumentId ?? ""}
                   disabled={!isCounterargument}
                 >
                   <option value="">Select an argument</option>
@@ -394,13 +390,18 @@ function NewArgumentContent() {
                       {unexpandedArg?.title}
                     </span>
                   }
-                  click={expandCounterargument}
+                  expandChange={setIsCounterargumentExpanded}
                 >
-                  {counterargument ? (
+                  {loadedCounterargument?.argument ? (
                     <DebateArgumentCard
                       isExpanded={true}
-                      debateArgumentData={counterargument}
+                      debateArgumentData={loadedCounterargument.argument}
                     />
+                  ) : loadedCounterargument ? (
+                    <ErrorMessage>
+                      The argument could not be loaded. Collapse it and expand
+                      it again to retry.
+                    </ErrorMessage>
                   ) : (
                     <p role="status">Loading…</p>
                   )}

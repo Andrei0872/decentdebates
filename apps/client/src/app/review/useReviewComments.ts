@@ -2,13 +2,24 @@ import { useCallback, useEffect, useState } from "react";
 import { Comment, UpdateCommentData } from "@/types/comment";
 import { fetchTicketComments } from "@/utils/api/comment";
 
-export function useReviewComments(ticketId: string) {
+export function useReviewComments(ticketId: string, isLoggedIn: boolean) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [latestComment, setLatestComment] = useState<Comment | null>(null);
 
+  const [hasLoadError, setHasLoadError] = useState(false);
+
   useEffect(() => {
-    fetchTicketComments(ticketId).then((comments) => setComments(comments));
-  }, [ticketId]);
+    if (!isLoggedIn) {
+      return;
+    }
+
+    fetchTicketComments(ticketId)
+      .then((comments) => {
+        setComments(comments);
+        setHasLoadError(false);
+      })
+      .catch(() => setHasLoadError(true));
+  }, [isLoggedIn, ticketId]);
 
   const receiveComment = useCallback((comment: Comment) => {
     setComments((comments) => [...comments, comment]);
@@ -25,5 +36,11 @@ export function useReviewComments(ticketId: string) {
     );
   }, []);
 
-  return { comments, latestComment, receiveComment, updateComment };
+  return {
+    comments,
+    latestComment,
+    hasLoadError,
+    receiveComment,
+    updateComment,
+  };
 }

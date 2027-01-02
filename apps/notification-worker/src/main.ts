@@ -15,4 +15,4 @@ async function bootstrap() {
     logger: new NestLogger("Bootstrap"),
   });
 }
-bootstrap();
+void bootstrap();

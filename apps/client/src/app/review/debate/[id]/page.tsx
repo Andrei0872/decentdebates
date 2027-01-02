@@ -8,16 +8,13 @@ import { ReviewHeader } from "@/app/review/ReviewHeader";
 import { useReviewComments } from "@/app/review/useReviewComments";
 import CommentsSection from "@/components/Comments/CommentsSection";
 import Layout from "@/components/Layout/Layout";
+import { ErrorMessage } from "@/components/shared/ErrorMessage";
 import { Page } from "@/components/ui/Page/Page";
 import { TextField } from "@/components/ui/TextField/TextField";
 import { toast } from "@/components/ui/Toast/toast";
 import { BoardLists } from "@/dtos/moderator/get-activity.dto";
 import { env } from "@/env";
-import {
-  selectCurrentUser,
-  setCurrentUser,
-  UserRoles,
-} from "@/store/slices/user.slice";
+import { setCurrentUser, UserRoles } from "@/store/slices/user.slice";
 import styles from "./ReviewDebate.module.scss";
 import { Comment, UpdateCommentData } from "@/types/comment";
 import {
@@ -28,7 +25,9 @@ import {
 } from "@/types/review";
 import { Tag } from "@/types/tag";
 import { fetchDebateAsModerator, fetchDebateAsUser } from "@/utils/api/review";
-import { useAppDispatch, useAppSelector } from "@/utils/hooks/store";
+import { getErrorStatus } from "@/utils/api/error";
+import { useAppDispatch } from "@/utils/hooks/store";
+import { useRequiredUser } from "@/utils/hooks/use-required-user";
 
 interface DebateMetaProps {
   tags: Tag[];
@@ -154,19 +153,26 @@ function Debate() {
 
   const dispatch = useAppDispatch();
 
-  const user = useAppSelector(selectCurrentUser);
+  const user = useRequiredUser();
+  const isLoggedIn = !!user;
 
-  const { comments, latestComment, receiveComment, updateComment } =
-    useReviewComments(ticketId);
+  const {
+    comments,
+    latestComment,
+    hasLoadError,
+    receiveComment,
+    updateComment,
+  } = useReviewComments(ticketId, isLoggedIn);
   const [debate, setDebate] = useState<DebateAsModerator | DebateAsUser | null>(
     null,
   );
+
+  const [hasDebateError, setHasDebateError] = useState(false);
 
   const canAddComments = !!debate && debate.boardList !== BoardLists.ACCEPTED;
 
   useEffect(() => {
     if (!user) {
-      router.push("/");
       return;
     }
 
@@ -174,13 +180,20 @@ function Debate() {
       ? fetchDebateAsModerator
       : fetchDebateAsUser)(ticketId)
       .then((r) => setDebate(r.debate))
-      .catch(() => {
-        router.push("/");
-        dispatch(setCurrentUser(null));
+      .catch((error) => {
+        if (getErrorStatus(error) === 401) {
+          dispatch(setCurrentUser(null));
+          return;
+        }
+        setHasDebateError(true);
       });
-  }, [dispatch, router, ticketId, user]);
+  }, [dispatch, ticketId, user]);
 
   useEffect(() => {
+    if (!isLoggedIn) {
+      return;
+    }
+
     socket = io(`${env.NEXT_PUBLIC_WEBSOCKET_SERVER_URL}/review`, {
       autoConnect: false,
       withCredentials: true,
@@ -227,7 +240,7 @@ function Debate() {
       socket?.disconnect();
       socket = undefined;
     };
-  }, [receiveComment, router, ticketId, updateComment]);
+  }, [isLoggedIn, receiveComment, router, ticketId, updateComment]);
 
   const addComment = (comment: string) => {
     socket?.emit("comment/debate:create", {
@@ -299,13 +312,20 @@ function Debate() {
         ) : (
           <>
             <ReviewHeader title="Debate review" />
-            <p role="status">Loading...</p>
+            {hasDebateError ? (
+              <ErrorMessage>
+                The debate could not be loaded. Refresh the page to try again.
+              </ErrorMessage>
+            ) : (
+              <p role="status">Loading...</p>
+            )}
           </>
         )}
 
         <CommentsSection
           comments={comments}
           latestComment={latestComment}
+          hasLoadError={hasLoadError}
           currentUserId={user?.id}
           canAddComments={canAddComments}
           onAdd={addComment}

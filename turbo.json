@@ -19,12 +19,14 @@
     },
     "lint": {
       "dependsOn": [
+        "^build",
         "^lint"
       ]
     },
     "lint:fix": {
       "cache": false,
       "dependsOn": [
+        "^build",
         "^lint:fix"
       ]
     },

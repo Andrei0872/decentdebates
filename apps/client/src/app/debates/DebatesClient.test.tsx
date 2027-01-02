@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 import { UserRoles, type PublicUser } from "@decentdebates/shared-types";
-import { userReducer } from "@/store/slices/user.slice";
+import { setCurrentUser, userReducer } from "@/store/slices/user.slice";
 import { debatesSlice } from "@/store/slices/debates.slice";
 import { moderatorSlice } from "@/store/slices/moderator.slice";
 import type { Debate } from "@/store/slices/debates.slice";
@@ -56,12 +56,8 @@ const renderWithStore = (
       [debatesSlice.name]: debatesSlice.reducer,
       [moderatorSlice.name]: moderatorSlice.reducer,
     },
-    preloadedState: {
-      user: { currentUser },
-      debates: debatesSlice.getInitialState(),
-      moderator: moderatorSlice.getInitialState(),
-    },
   });
+  store.dispatch(setCurrentUser(currentUser));
   return render(<Provider store={store}>{ui}</Provider>);
 };
 
@@ -155,6 +151,90 @@ describe("DebatesClient", () => {
       expect(
         screen.queryByRole("dialog", { name: "Start a debate" }),
       ).not.toBeInTheDocument();
+    });
+  });
+
+  it("keeps the current list and shows an error when filtering fails", async () => {
+    const user = userEvent.setup();
+    mockedFetch.mockRejectedValueOnce(new Error("Failed"));
+    renderWithStore(
+      <Toaster>
+        <DebatesClient debates={[buildDebate(1), buildDebate(2)]} />
+      </Toaster>,
+    );
+
+    await user.type(screen.getByLabelText("Search by title"), "only");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't filter the debates. Please try again.",
+    );
+    expect(screen.getAllByTestId("debate-card")).toHaveLength(2);
+  });
+
+  describe("when a proposal is submitted", () => {
+    const submitProposal = async () => {
+      const user = userEvent.setup();
+      renderWithStore(
+        <Toaster>
+          <DebatesClient debates={[buildDebate(1)]} />
+        </Toaster>,
+        { currentUser },
+      );
+
+      await user.click(screen.getByRole("button", { name: "Start a debate" }));
+      await user.type(await screen.findByLabelText("Debate title"), "New one");
+      await user.type(screen.getByRole("combobox", { name: "Tags" }), "tag-1");
+      await user.click(await screen.findByRole("option", { name: "tag-1" }));
+      await user.keyboard("{Escape}");
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+      return user;
+    };
+
+    it("keeps the title and tags when the request fails, so it can be sent again", async () => {
+      vi.mocked(createDebate)
+        .mockRejectedValueOnce(new Error("Failed"))
+        .mockResolvedValueOnce({ message: "Submitted" });
+      const user = await submitProposal();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Couldn't submit the debate. Please try again.",
+      );
+      expect(screen.getByLabelText("Debate title")).toHaveValue("New one");
+
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+
+      expect(await screen.findByText("Submitted")).toBeInTheDocument();
+      expect(createDebate).toHaveBeenLastCalledWith({
+        title: "New one",
+        createdTags: [],
+        tagsIds: [1],
+      });
+    });
+
+    it("can't be submitted twice or closed until the request ends", async () => {
+      let succeed: (response: { message: string }) => void = () => {};
+      vi.mocked(createDebate).mockReturnValueOnce(
+        new Promise((resolve) => {
+          succeed = resolve;
+        }),
+      );
+      const user = await submitProposal();
+
+      expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+      await user.type(screen.getByLabelText("Debate title"), "{Enter}");
+      await user.click(screen.getByRole("button", { name: "Close" }));
+      expect(screen.getByLabelText("Debate title")).toHaveValue("New one");
+      expect(createDebate).toHaveBeenCalledOnce();
+
+      succeed({ message: "Submitted" });
+      await waitFor(() => {
+        expect(
+          screen.queryByRole("dialog", { name: "Start a debate" }),
+        ).not.toBeInTheDocument();
+      });
+
+      await user.click(screen.getByRole("button", { name: "Start a debate" }));
+      expect(await screen.findByLabelText("Debate title")).toHaveValue("");
     });
   });
 });

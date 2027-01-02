@@ -51,12 +51,13 @@ describe("MutationThrottlerGuard", () => {
     // Stands in for the session middleware.
     app.use((req, _res, next) => {
       const userId = req.headers[TEST_USER_HEADER];
-      if (userId) {
-        req.session = { user: { id: userId } };
-      }
+      req.session = {
+        user: userId ? { id: userId } : undefined,
+        destroy: (callback: () => void) => callback(),
+      };
       next();
     });
-    await app.init();
+    await app.listen(0, "127.0.0.1");
   });
 
   afterEach(async () => {
@@ -79,6 +80,17 @@ describe("MutationThrottlerGuard", () => {
     );
 
     expect(statuses.slice(0, -1)).toEqual(Array(AUTH_THROTTLE.limit).fill(401));
+    expect(statuses.at(-1)).toBe(429);
+  });
+
+  it("allows more logouts than the auth limit", async () => {
+    const statuses = await send(DEFAULT_THROTTLE.limit + 1, () =>
+      request(app.getHttpServer()).post("/auth/logout"),
+    );
+
+    expect(statuses.slice(0, -1)).toEqual(
+      Array(DEFAULT_THROTTLE.limit).fill(204),
+    );
     expect(statuses.at(-1)).toBe(429);
   });
 

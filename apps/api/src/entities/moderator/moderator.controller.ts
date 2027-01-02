@@ -25,8 +25,8 @@ import {
   map,
   mergeAll,
   mergeMap,
-  reduce,
   tap,
+  toArray,
 } from "rxjs";
 import { Roles } from "src/decorators/roles.decorator";
 import { RolesGuard } from "src/guards/roles.guard";
@@ -91,11 +91,11 @@ export class ModeratorController {
       mergeMap((grp$) =>
         grp$.pipe(
           filter((card) => card.ticketId !== null),
-          reduce((acc, crt) => [...acc, crt], []),
+          toArray(),
           map((cards) => ({ boardList: grp$.key, cards })),
         ),
       ),
-      reduce((acc, crt) => [...acc, crt], []),
+      toArray(),
       map((r) => res.status(HttpStatus.OK).json({ data: r })),
     );
   }

@@ -54,6 +54,7 @@ export const moveTicket = (
 export const placeTicket = (
   boards: BoardData[],
   ticket: ModeratorActivity,
+  position = Infinity,
 ): BoardData[] =>
   boards.map((board) => {
     const otherCards = board.cards.filter(
@@ -64,7 +65,11 @@ export const placeTicket = (
       ...board,
       cards:
         board.boardList === ticket.boardList
-          ? [...otherCards, ticket]
+          ? [
+              ...otherCards.slice(0, position),
+              ticket,
+              ...otherCards.slice(position),
+            ]
           : otherCards,
     };
   });

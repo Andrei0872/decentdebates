@@ -1,20 +1,32 @@
 "use client";
 
+import { PublicUser, UserRoles } from "@decentdebates/shared-types";
 import { useEffect } from "react";
-import { useDispatch } from "react-redux";
-import { setCurrentUser } from "../store/slices/user.slice";
+import { z } from "zod";
+import { hydrateUser, USER_STORAGE_KEY } from "@/store/slices/user.slice";
+import { useAppDispatch } from "@/utils/hooks/store";
 
-const LS_KEY = "@@user";
+const storedUserSchema: z.ZodType<PublicUser> = z.object({
+  id: z.number(),
+  username: z.string(),
+  email: z.string(),
+  role: z.enum(UserRoles),
+});
+
+const readStoredUser = (): PublicUser | null => {
+  try {
+    const stored = localStorage.getItem(USER_STORAGE_KEY);
+    return stored ? storedUserSchema.parse(JSON.parse(stored)) : null;
+  } catch {
+    return null;
+  }
+};
 
 export function AuthHydrator({ children }: { children: React.ReactNode }) {
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
 
   useEffect(() => {
-    const storedUser = localStorage.getItem(LS_KEY);
-
-    if (storedUser) {
-      dispatch(setCurrentUser(JSON.parse(storedUser)));
-    }
+    dispatch(hydrateUser(readStoredUser()));
   }, [dispatch]);
 
   return children;

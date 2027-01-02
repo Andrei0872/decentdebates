@@ -36,7 +36,7 @@ Precedence and setup: [`docs/local-setup.md`](docs/local-setup.md#environment-fi
 
 ## Architecture
 
-- API routes require a session by default (`AuthenticateGuard` is global); use `@Public()` to opt out.
+- API routes require a session by default (`AuthenticateGuard` is global); use `@SetMetadata("skipAuth", true)` to opt out.
 - DB access is raw `pg` queries, no ORM by design.
 - Real-time notifications: the worker publishes to a Redis pub/sub channel, the API's `NotificationService` subscribes and pushes to clients over SSE.
 
@@ -58,11 +58,12 @@ Besides shipping the product, this project is a vehicle for learning product and
 
 For work split between several agents:
 
-- **One git worktree per agent**, created from a commit, with its own `pnpm install --frozen-lockfile`. Each file has one owner. An agent that needs a change in someone else's file reports it.
+- **One git worktree per agent**, created from a commit on a detached HEAD (no branch per agent), with its own `pnpm install --frozen-lockfile`. Each file has one owner. An agent that needs a change in someone else's file reports it.
 - **Only run work in parallel if it's safe to.** Each agent's work must be idempotent and independent of the others'. If it could cause a race condition (e.g. two agents changing the same data), run those agents one after the other.
 - **Verification is automated checks only:** lint, format, types and unit tests (`pnpm run check:client` for client work). No screenshots or visual checks: the user reviews the look.
 - **Every command has a time limit** of two minutes. If a command hangs or something outside the task is broken, stop and report it instead of investigating.
-- **The coordinator merges** the branches and runs the checks again on the merged result.
+- **Everything ends up on one branch.** The coordinator reviews each agent's commits, cherry-picks them onto a single branch for the task, and runs the checks again on the combined result.
+- **Clean up at the end:** the coordinator removes every worktree it created, including its own. Git refuses to check out a branch that another worktree holds, so a leftover one blocks the user.
 - **Before starting parallel work**, fix known bugs in anything the agents depend on, and search for other cases of the same bug.
 
 ## Testing conventions

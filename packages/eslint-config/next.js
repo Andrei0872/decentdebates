@@ -3,6 +3,9 @@ import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
 import nextTypescript from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier";
 import { restrictProcessEnv } from "./process-env.js";
+import { restrictSyntax } from "./restricted-syntax.js";
+import { playwrightRules, unitTestRules } from "./test-rules.js";
+import { typedRules } from "./typed-rules.js";
 
 export default [
   ...nextBase,
@@ -16,6 +19,10 @@ export default [
       "@typescript-eslint/explicit-module-boundary-types": "off",
     },
   },
+  ...typedRules(["**/*.{ts,tsx}"]),
+  ...restrictSyntax(),
+  ...unitTestRules(["src/**/*.test.{ts,tsx}"], "vitest"),
+  ...playwrightRules(["tests/e2e/**/*.ts"]),
   ...restrictProcessEnv([
     "src/env.ts",
     "src/env.server.ts",

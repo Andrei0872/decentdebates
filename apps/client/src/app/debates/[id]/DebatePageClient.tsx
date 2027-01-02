@@ -15,6 +15,7 @@ import DebateArgumentCard from "@/components/DebateArgument/DebateArgument";
 import { Menu, MenuItem } from "@/components/ui/Menu/Menu";
 import { Page } from "@/components/ui/Page/Page";
 import { PageHeader } from "@/components/ui/PageHeader/PageHeader";
+import { toast } from "@/components/ui/Toast/toast";
 import {
   ArgumentType,
   CurrentDebate,
@@ -146,14 +147,18 @@ export function DebatePageClient({ debateInfo }: Props) {
     if (Number.isNaN(debateId)) {
       return;
     }
-    fetchArgument(debateId, argId).then((arg) => {
-      dispatch(addExpandedArgumentID({ id: argId }));
-      setDetailedArgs((current) =>
-        current.map((a) =>
-          a.argumentId !== argId ? a : { ...a, content: arg.content },
-        ),
+    fetchArgument(debateId, argId)
+      .then((arg) => {
+        dispatch(addExpandedArgumentID({ id: argId }));
+        setDetailedArgs((current) =>
+          current.map((a) =>
+            a.argumentId !== argId ? a : { ...a, content: arg.content },
+          ),
+        );
+      })
+      .catch(() =>
+        toast.error("Couldn't load the argument. Please try again."),
       );
-    });
   };
 
   const addCounterargument = (arg: DebateArgument) => {

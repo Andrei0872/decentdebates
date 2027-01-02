@@ -18,6 +18,7 @@ function NotificationWidget() {
     number | null
   >(null);
   const [isLoadingNotifications, setIsLoadingNotifications] = useState(false);
+  const [hasLoadFailed, setHasLoadFailed] = useState(false);
 
   const router = useRouter();
 
@@ -50,8 +51,8 @@ function NotificationWidget() {
 
     if (!nextState) {
       setTimeout(() => {
-        setNotifications(
-          notifications.map((n) => ({ ...n, isMerelyRead: false })),
+        setNotifications((current) =>
+          current.map((n) => ({ ...n, isMerelyRead: false })),
         );
       }, 100);
       return;
@@ -59,16 +60,19 @@ function NotificationWidget() {
 
     const shouldFetchNotifications =
       unreadNotificationsCount === null || unreadNotificationsCount > 0;
-    if (!shouldFetchNotifications) {
+    if (!shouldFetchNotifications || isLoadingNotifications) {
       return;
     }
 
     setIsLoadingNotifications(true);
-    fetchNotifications().then((r) => {
-      setUnreadNotificationsCount(0);
-      setNotifications(r.notifications);
-      setIsLoadingNotifications(false);
-    });
+    setHasLoadFailed(false);
+    fetchNotifications()
+      .then((r) => {
+        setUnreadNotificationsCount(0);
+        setNotifications(r.notifications);
+      })
+      .catch(() => setHasLoadFailed(true))
+      .finally(() => setIsLoadingNotifications(false));
   };
 
   // We're basically replicating the `<Link />`'s behavior.
@@ -114,6 +118,11 @@ function NotificationWidget() {
 
             {isLoadingNotifications ? (
               <p role="status">Loading notifications…</p>
+            ) : hasLoadFailed ? (
+              <p role="alert">
+                Couldn&apos;t load notifications. Close and reopen this panel to
+                try again.
+              </p>
             ) : notifications.length ? (
               <ul className={styles.list}>
                 {notifications.map((n) => (
