@@ -1,22 +1,27 @@
 import { describe, expect, it, jest, beforeEach } from "@jest/globals";
 import { Subject } from "rxjs";
 import { NotificationMessage } from "@decentdebates/shared-types";
+import { SessionEventsService } from "src/auth/session-events.service";
 import { UserRoles } from "../user/user.model";
 import { NotificationController } from "./notification.controller";
 import { NotificationService } from "./notification.service";
 
-function makeController(subject: Subject<NotificationMessage>) {
+function makeController(
+  subject: Subject<NotificationMessage>,
+  sessionEvents: SessionEventsService,
+) {
   const mockService = {
     getUnreadCount: jest.fn<() => Promise<number>>().mockResolvedValue(0),
     notifications$: subject.asObservable(),
     markNotificationsAsRead: jest.fn(),
   } as unknown as NotificationService;
 
-  return new NotificationController(mockService);
+  return new NotificationController(mockService, sessionEvents);
 }
 
 function makeRequest(user: { id: number; role: UserRoles }) {
   return {
+    sessionID: "own-session",
     session: { user },
     on: jest.fn(),
     off: jest.fn(),
@@ -43,13 +48,27 @@ async function collectEmissionsAfterPush(
   return emissions;
 }
 
-describe("NotificationController — SSE filter", () => {
+describe("NotificationController — SSE stream", () => {
   let subject: Subject<NotificationMessage>;
   let controller: NotificationController;
+  let sessionEvents: SessionEventsService;
 
   beforeEach(() => {
     subject = new Subject<NotificationMessage>();
-    controller = makeController(subject);
+    sessionEvents = new SessionEventsService();
+    controller = makeController(subject, sessionEvents);
+  });
+
+  it("completes when its own session ends, not when another one does", () => {
+    const req = makeRequest({ id: 1, role: UserRoles.USER });
+    const onComplete = jest.fn();
+    controller.notificationCount(req).subscribe({ complete: onComplete });
+
+    sessionEvents.end("other-session");
+    expect(onComplete).not.toHaveBeenCalled();
+
+    sessionEvents.end("own-session");
+    expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
   describe("generic-moderator message", () => {

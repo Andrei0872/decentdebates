@@ -19,12 +19,14 @@ import {
   forkJoin,
   from,
   map,
+  merge,
   Observable,
   takeUntil,
 } from "rxjs";
 import { fromEventPattern } from "rxjs";
 import { metrics, type UpDownCounter } from "@opentelemetry/api";
 import { NotificationMessage } from "@decentdebates/shared-types";
+import { SessionEventsService } from "src/auth/session-events.service";
 import { UserCookieData, UserRoles } from "../user/user.model";
 import { NotificationService } from "./notification.service";
 import { NOTIFICATION_COUNT_SSE_PATH } from "./notification.paths";
@@ -35,7 +37,10 @@ export class NotificationController {
   private readonly logger = new Logger(NotificationController.name);
   private readonly sseConnections: UpDownCounter;
 
-  constructor(private notificationService: NotificationService) {
+  constructor(
+    private notificationService: NotificationService,
+    private sessionEvents: SessionEventsService,
+  ) {
     this.sseConnections = metrics
       .getMeter("@decentdebates/api")
       .createUpDownCounter("app.sse.active_connections", {
@@ -78,6 +83,10 @@ export class NotificationController {
       (handler) => req.off("close", handler),
     );
 
+    const sessionEnded$ = this.sessionEvents.ended$.pipe(
+      filter((sessionId) => sessionId === req.sessionID),
+    );
+
     const attributes = { "http.route": NOTIFICATION_COUNT_SSE_PATH };
 
     return defer(() => {
@@ -102,7 +111,7 @@ export class NotificationController {
           this.logger.debug("Notification count SSE stream closed.");
         }
       }),
-      takeUntil(clientDisconnected$),
+      takeUntil(merge(clientDisconnected$, sessionEnded$)),
     );
   }
 }

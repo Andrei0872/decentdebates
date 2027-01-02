@@ -4,6 +4,7 @@ import * as request from "supertest";
 import { AUTH_THROTTLE, AuthController } from "src/auth/auth.controller";
 import { AuthService } from "src/auth/auth.service";
 import { InvalidCredentialsError } from "src/auth/errors/invalid-credentials.error";
+import { SessionEventsService } from "src/auth/session-events.service";
 import {
   DEFAULT_THROTTLE,
   THROTTLER_GUARD_PROVIDER,
@@ -38,6 +39,7 @@ describe("MutationThrottlerGuard", () => {
       controllers: [AuthController, ItemsController],
       providers: [
         THROTTLER_GUARD_PROVIDER,
+        SessionEventsService,
         {
           provide: AuthService,
           useValue: {

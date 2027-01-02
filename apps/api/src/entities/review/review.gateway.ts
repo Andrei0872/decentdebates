@@ -1,4 +1,4 @@
-import { Logger, UseInterceptors } from "@nestjs/common";
+import { Logger, OnModuleDestroy, UseInterceptors } from "@nestjs/common";
 import { WsRequestContextInterceptor } from "src/interceptors/ws-request-context.interceptor";
 import {
   OnGatewayConnection,
@@ -19,6 +19,8 @@ import {
 } from "./review.model";
 import { Namespace, Socket } from "socket.io";
 import { metrics } from "@opentelemetry/api";
+import { Subscription } from "rxjs";
+import { SessionEventsService } from "src/auth/session-events.service";
 import { ReviewService } from "./review.service";
 import { UserCookieData, UserRoles } from "../user/user.model";
 import { CommentService } from "../comment/comment.service";
@@ -49,9 +51,14 @@ const PORT = 3002;
   cookie: true,
 })
 export class ReviewGateway
-  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
+  implements
+    OnGatewayInit,
+    OnGatewayConnection,
+    OnGatewayDisconnect,
+    OnModuleDestroy
 {
   private readonly logger = new Logger(ReviewGateway.name);
+  private sessionEndedSubscription?: Subscription;
 
   @WebSocketServer()
   server: SocketIOServer;
@@ -60,10 +67,18 @@ export class ReviewGateway
     private reviewService: ReviewService,
     private commentService: CommentService,
     private debatesService: DebatesService,
+    private sessionEvents: SessionEventsService,
     @InjectQueue(NOTIFICATION_QUEUE) private notificationsQueue: Queue,
   ) {}
 
   afterInit(namespace: Namespace) {
+    this.sessionEndedSubscription = this.sessionEvents.ended$.subscribe(
+      (sessionId) =>
+        namespace
+          .in(this.getSessionRoomIdentifier(sessionId))
+          .disconnectSockets(true),
+    );
+
     metrics
       .getMeter("@decentdebates/api")
       .createObservableUpDownCounter("app.socketio.active_connections", {
@@ -81,9 +96,20 @@ export class ReviewGateway
     }
   }
 
+  onModuleDestroy() {
+    this.sessionEndedSubscription?.unsubscribe();
+  }
+
   async handleConnection(socket: Socket, ..._args: any[]) {
+    if (socket.handshake.headers.connection === "close") {
+      socket.disconnect(true);
+      return;
+    }
+
     try {
-      const user = await this.reviewService.getUserFromSocket(socket);
+      const sessionId = this.reviewService.getSessionId(socket);
+      await socket.join(this.getSessionRoomIdentifier(sessionId));
+      const user = await this.reviewService.getUserFromSession(sessionId);
       await this.addUserToRoom(socket, user);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : String(err);
@@ -287,7 +313,7 @@ export class ReviewGateway
       if (!payload.data) {
         throw new WsException(`Argument data is missing.`);
       }
-      const user = socket.data.user as UserCookieData;
+      const user = await this.reviewService.getCurrentUser(socket.data.user.id);
       if (user.role !== UserRoles.USER) {
         throw new WsException("Only users can updated their own comment.");
       }
@@ -345,7 +371,7 @@ export class ReviewGateway
       if (!payload.data) {
         throw new WsException(`Debate data is missing.`);
       }
-      const user = socket.data.user as UserCookieData;
+      const user = await this.reviewService.getCurrentUser(socket.data.user.id);
       if (user.role !== UserRoles.USER) {
         throw new WsException("Only users can updated their own debate.");
       }
@@ -405,6 +431,10 @@ export class ReviewGateway
     if (errorMessage) {
       socket.emit("error", { reason: errorMessage });
     }
+  }
+
+  private getSessionRoomIdentifier(sessionId: string) {
+    return `session:${sessionId}`;
   }
 
   private getRoomIdentifier(socket: Socket) {

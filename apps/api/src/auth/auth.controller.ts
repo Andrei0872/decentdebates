@@ -18,6 +18,7 @@ import { getPublicUser } from "src/entities/user/user.model";
 import { config } from "src/config";
 import { SESSION_COOKIE_OPTIONS } from "src/middlewares/session-cookie";
 import { destroySession, startUserSession } from "./session";
+import { SessionEventsService } from "./session-events.service";
 
 export const AUTH_THROTTLE = { ttl: 60_000, limit: config.AUTH_THROTTLE_LIMIT };
 
@@ -25,7 +26,10 @@ export const AUTH_THROTTLE = { ttl: 60_000, limit: config.AUTH_THROTTLE_LIMIT };
 @SetMetadata("skipAuth", true)
 @Controller("auth")
 export class AuthController {
-  constructor(private authService: AuthService) {}
+  constructor(
+    private authService: AuthService,
+    private sessionEvents: SessionEventsService,
+  ) {}
 
   @Post("register")
   @Throttle({ default: AUTH_THROTTLE })
@@ -36,7 +40,11 @@ export class AuthController {
   ) {
     const user = await this.authService.register(registerUserDTO);
 
-    await startUserSession(req, this.authService.getUserCookieFields(user));
+    await startUserSession(
+      req,
+      this.authService.getUserCookieFields(user),
+      this.sessionEvents,
+    );
 
     return res.status(HttpStatus.CREATED).json({
       data: getPublicUser(user),
@@ -52,7 +60,11 @@ export class AuthController {
   ) {
     const user = await this.authService.login(loginUserDTO);
 
-    await startUserSession(req, this.authService.getUserCookieFields(user));
+    await startUserSession(
+      req,
+      this.authService.getUserCookieFields(user),
+      this.sessionEvents,
+    );
 
     return res.status(HttpStatus.CREATED).json({
       data: getPublicUser(user),
@@ -62,7 +74,7 @@ export class AuthController {
   @Post("logout")
   @HttpCode(HttpStatus.NO_CONTENT)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    await destroySession(req);
+    await destroySession(req, this.sessionEvents);
     res.clearCookie(config.SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
   }
 }
