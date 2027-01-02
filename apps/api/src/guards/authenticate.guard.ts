@@ -5,15 +5,16 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { Observable } from "rxjs";
+import { UserService } from "src/entities/user/user.service";
 
 @Injectable()
 export class AuthenticateGuard implements CanActivate {
-  constructor(private reflector: Reflector) {}
+  constructor(
+    private reflector: Reflector,
+    private userService: UserService,
+  ) {}
 
-  canActivate(
-    context: ExecutionContext,
-  ): boolean | Promise<boolean> | Observable<boolean> {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const hasSkipFlagOnController = !!this.reflector.get<boolean>(
       "skipAuth",
       context.getClass(),
@@ -32,6 +33,13 @@ export class AuthenticateGuard implements CanActivate {
     if (!req.session || !req.session.user) {
       throw new UnauthorizedException();
     }
+
+    const user = await this.userService.getSessionUser(req.session.user.id);
+    if (!user) {
+      throw new UnauthorizedException();
+    }
+
+    req.session.user = user;
 
     return true;
   }
