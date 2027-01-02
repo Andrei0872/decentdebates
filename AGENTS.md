@@ -66,6 +66,10 @@ For work split between several agents:
 - **Clean up at the end:** the coordinator removes every worktree it created, including its own. Git refuses to check out a branch that another worktree holds, so a leftover one blocks the user.
 - **Before starting parallel work**, fix known bugs in anything the agents depend on, and search for other cases of the same bug.
 
+## Code conventions
+
+- RxJS: end the names of observables with `$`, but not those of subjects (e.g. `private readonly ended = new Subject<string>()`, exposed as `readonly ended$ = this.ended.asObservable()`).
+
 ## Testing conventions
 
 - Prefer integration tests for DB-heavy backend behavior over unit tests.
