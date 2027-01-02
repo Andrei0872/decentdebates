@@ -36,7 +36,7 @@ Precedence and setup: [`docs/local-setup.md`](docs/local-setup.md#environment-fi
 
 ## Architecture
 
-- API routes require a session by default (`AuthenticateGuard` is global); use `@Public()` to opt out.
+- API routes require a session by default (`AuthenticateGuard` is global); use `@SetMetadata("skipAuth", true)` to opt out.
 - DB access is raw `pg` queries, no ORM by design.
 - Real-time notifications: the worker publishes to a Redis pub/sub channel, the API's `NotificationService` subscribes and pushes to clients over SSE.
 
