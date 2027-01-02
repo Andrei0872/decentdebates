@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +14,9 @@ import { api } from "@/utils/api";
 import ArgumentReview from "./page";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn() }));
+const socketListeners = vi.hoisted(
+  () => new Map<string, (payload: unknown) => void>(),
+);
 
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
@@ -22,7 +25,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/env", () => ({ env: {} }));
 vi.mock("@/utils/api", () => ({ api: { get: vi.fn() } }));
 vi.mock("socket.io-client", () => ({
-  io: () => ({ on: vi.fn(), connect: vi.fn(), disconnect: vi.fn() }),
+  io: () => ({
+    on: (event: string, listener: (payload: unknown) => void) =>
+      socketListeners.set(event, listener),
+    connect: () => {},
+    disconnect: () => {},
+  }),
 }));
 vi.mock("@/components/Layout/Layout", () => ({
   default: ({ children }: { children: ReactNode }) => <main>{children}</main>,
@@ -54,6 +62,7 @@ const reviewResponses = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  socketListeners.clear();
   localStorage.clear();
   vi.stubGlobal("matchMedia", () => ({
     matches: true,
@@ -143,5 +152,18 @@ describe("Argument review page", () => {
     renderApp(<ArgumentReview />);
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/"));
+  });
+
+  it("leaves the page only when the server closes the connection", async () => {
+    respondWith(reviewResponses);
+    storeUserInBrowser(buildUser());
+    renderApp(<ArgumentReview />);
+    await screen.findByRole("heading", { name: "Cats are quiet" });
+
+    act(() => socketListeners.get("disconnect")?.("transport close"));
+    expect(router.push).not.toHaveBeenCalled();
+
+    act(() => socketListeners.get("disconnect")?.("io server disconnect"));
+    expect(router.push).toHaveBeenCalledWith("/");
   });
 });

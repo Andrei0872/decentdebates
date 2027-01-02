@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiError, createNetworkError } from "@/test-utils/api-error";
@@ -11,6 +11,9 @@ import { api } from "@/utils/api";
 import DebateReview from "./page";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn() }));
+const socketListeners = vi.hoisted(
+  () => new Map<string, (payload: unknown) => void>(),
+);
 
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
@@ -19,7 +22,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/env", () => ({ env: {} }));
 vi.mock("@/utils/api", () => ({ api: { get: vi.fn() } }));
 vi.mock("socket.io-client", () => ({
-  io: () => ({ on: vi.fn(), connect: vi.fn(), disconnect: vi.fn() }),
+  io: () => ({
+    on: (event: string, listener: (payload: unknown) => void) =>
+      socketListeners.set(event, listener),
+    connect: () => {},
+    disconnect: () => {},
+  }),
 }));
 vi.mock("@/components/Layout/Layout", () => ({
   default: ({ children }: { children: ReactNode }) => <main>{children}</main>,
@@ -36,6 +44,7 @@ const respondWith = (responses: Record<string, () => Promise<unknown>>) =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  socketListeners.clear();
   localStorage.clear();
 });
 
@@ -106,5 +115,21 @@ describe("Debate review page", () => {
     renderApp(<DebateReview />);
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/"));
+  });
+
+  it("leaves the page only when the server closes the connection", async () => {
+    respondWith({
+      "/review/user/debate/7": () => Promise.resolve({ data: { debate } }),
+      "/comment/7": () => Promise.resolve({ data: { data: [] } }),
+    });
+    storeUserInBrowser(buildUser());
+    renderApp(<DebateReview />);
+    await screen.findByRole("heading", { name: "Cats or dogs" });
+
+    act(() => socketListeners.get("disconnect")?.("transport close"));
+    expect(router.push).not.toHaveBeenCalled();
+
+    act(() => socketListeners.get("disconnect")?.("io server disconnect"));
+    expect(router.push).toHaveBeenCalledWith("/");
   });
 });

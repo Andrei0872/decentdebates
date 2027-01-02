@@ -204,6 +204,13 @@ function Debate() {
       router.push("/");
     });
 
+    socket.on("disconnect", (reason) => {
+      if (reason === "io server disconnect") {
+        toast.error("You were disconnected from the review.");
+        router.push("/");
+      }
+    });
+
     socket.on(
       "comment/debate:create",
       (data: { insertedComment?: Comment }) => {

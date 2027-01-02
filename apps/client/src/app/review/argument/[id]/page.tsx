@@ -315,6 +315,13 @@ function Argument() {
       router.push("/");
     });
 
+    socket.on("disconnect", (reason) => {
+      if (reason === "io server disconnect") {
+        toast.error("You were disconnected from the review.");
+        router.push("/");
+      }
+    });
+
     socket.on(
       "comment/argument:create",
       (data: { insertedComment?: Comment }) => {
