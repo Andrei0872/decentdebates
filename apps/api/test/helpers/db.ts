@@ -2,7 +2,12 @@ import * as path from "path";
 import { Pool, type PoolConfig } from "pg";
 import { z } from "zod";
 import { readEnvFile } from "@decentdebates/config";
-import { dbConfig, migrateLatest, runSeeds } from "@decentdebates/db";
+import {
+  dbConfig,
+  migrateBefore,
+  migrateLatest,
+  runSeeds,
+} from "@decentdebates/db";
 
 const REPO_ROOT = path.resolve(__dirname, "../../../..");
 const TEST_ENV_FILES = [
@@ -87,6 +92,10 @@ export async function runMigrations() {
   await migrateLatest(getConnectionConfig(getTestDatabaseName()));
 }
 
+export async function runMigrationsBefore(name: string) {
+  await migrateBefore(getConnectionConfig(getTestDatabaseName()), name);
+}
+
 export async function resetTestDatabase() {
   await recreateTestDatabase();
   await runMigrations();
@@ -109,4 +118,38 @@ export async function queryOne<T = Record<string, unknown>>(
 
 export function countCheckedOutConnections(pool: Pool) {
   return pool.totalCount - pool.idleCount;
+}
+
+export async function listAccounts(pool: Pool) {
+  const result = await pool.query<{
+    id: number;
+    username: string;
+    email: string;
+  }>(`select id, username, email from "user" order by id`);
+
+  return result.rows;
+}
+
+export async function updateAccount(
+  pool: Pool,
+  id: number,
+  account: { username: string; email: string },
+) {
+  await pool.query(
+    `update "user" set username = $2, email = $3 where id = $1`,
+    [id, account.username, account.email],
+  );
+}
+
+export async function listIndexNames(pool: Pool, table: string) {
+  const result = await pool.query<{ indexname: string }>(
+    `
+      select indexname
+      from pg_indexes
+      where schemaname = 'public' and tablename = $1
+    `,
+    [table],
+  );
+
+  return result.rows.map((row) => row.indexname);
 }
