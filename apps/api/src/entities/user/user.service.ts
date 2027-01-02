@@ -66,6 +66,19 @@ export class UserService {
     return res.rows[0];
   }
 
+  async getSessionUser(userId: number): Promise<UserCookieData | undefined> {
+    const sqlStr = `
+      select id, role, username
+      from "user"
+      where id = $1;
+    `;
+    const values = [userId];
+
+    const res = await this.pool.query(sqlStr, values);
+
+    return res.rows[0];
+  }
+
   async getActivityDebates(
     user: UserCookieData,
   ): Promise<UserActivityDebate[]> {

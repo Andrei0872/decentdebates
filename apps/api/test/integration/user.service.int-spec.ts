@@ -162,6 +162,18 @@ describe("UserService integration", () => {
     );
   });
 
+  it("returns the current session fields of a user", async () => {
+    expect(await service.getSessionUser(moderatorId)).toEqual({
+      id: moderatorId,
+      role: "MODERATOR",
+      username: "activity-moderator",
+    });
+  });
+
+  it("returns nothing for the session of a deleted user", async () => {
+    expect(await service.getSessionUser(-1)).toBeUndefined();
+  });
+
   it("returns the connection to the pool when a user lookup fails", async () => {
     await expect(service.getOneByEmailOrUsername("\u0000")).rejects.toThrow();
 

@@ -76,6 +76,11 @@ describe("AuthController", () => {
           useValue: {
             insertOne: async () => USER_ROW,
             getOneByEmailOrUsername: async () => USER_ROW,
+            getSessionUser: async () => ({
+              id: PUBLIC_USER.id,
+              role: PUBLIC_USER.role,
+              username: PUBLIC_USER.username,
+            }),
           },
         },
       ],
