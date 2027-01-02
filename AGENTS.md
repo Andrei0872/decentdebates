@@ -48,6 +48,7 @@ Besides shipping the product, this project is a vehicle for learning product and
 
 - Always follow the standard, idiomatic industry practice for the tool or domain, in code, tests and design alike.
   - When the standard approach is unclear, or several approaches are reasonable, don't pick one: ask first, presenting each option with its trade-offs (ups and downs).
+- Make implementations scalable: they must keep working when an app runs as several replicas. Don't keep state or send events only in a process's memory when other replicas need them; go through Redis, Postgres or a queue (e.g. a logout handled by one replica must also close the connections held by the others).
 - When a prompt contains questions, answer them first, before implementing anything, unless the prompt explicitly says to implement right away.
 - In explanations, use common software engineering terminology where it fits (e.g. stopgap, module preloading, red herring, decorator, backpressure) and briefly gloss terms on first use.
 - Don't write comments in code, config files or scripts. Explanations go in the conversation, the commit message or the docs.
