@@ -20,6 +20,7 @@ describe("UserService integration", () => {
   let pool: Pool;
   let userId: number;
   let moderatorId: number;
+  let mixedCaseUserId: number;
   let acceptedDebateTicketId: number;
   let acceptedArgumentTicketId: number;
 
@@ -38,6 +39,10 @@ describe("UserService integration", () => {
       username: "activity-moderator",
       email: "activity-moderator@example.com",
       role: "MODERATOR",
+    });
+    mixedCaseUserId = await createUser(pool, {
+      username: "Mixed-Case",
+      email: "Mixed.Case@Example.com",
     });
 
     const historyTagId = await createTag(pool, "history");
@@ -160,6 +165,30 @@ describe("UserService integration", () => {
         moderatorId,
       }),
     );
+  });
+
+  it.each([
+    ["username", { username: "Activity-USER" }],
+    ["email", { email: "Activity-User@Example.COM" }],
+  ])("rejects a case variant of an existing %s", async (_field, variant) => {
+    await expect(createUser(pool, variant)).rejects.toMatchObject({
+      code: "23505",
+    });
+  });
+
+  it.each([
+    "Mixed-Case",
+    "mixed-case",
+    "MIXED-CASE",
+    "Mixed.Case@Example.com",
+    "mixed.case@example.com",
+    "MIXED.CASE@EXAMPLE.COM",
+  ])("finds a user by %s and returns it as stored", async (login) => {
+    expect(await service.getOneByEmailOrUsername(login)).toMatchObject({
+      id: mixedCaseUserId,
+      username: "Mixed-Case",
+      email: "Mixed.Case@Example.com",
+    });
   });
 
   it("returns the connection to the pool when a user lookup fails", async () => {
