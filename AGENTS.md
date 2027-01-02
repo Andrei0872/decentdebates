@@ -69,7 +69,8 @@ For work split between several agents:
 ## Testing conventions
 
 - Prefer integration tests for DB-heavy backend behavior over unit tests.
-- Prefer E2E tests for multi-step workflows; don't duplicate coverage already in integration tests.
+- Test a bug fix at the lowest level that can catch the bug: a unit test, or an integration test when the behavior depends on the database. Don't add an E2E test per fix.
+- Keep E2E tests for the few critical user journeys (e.g. logging in, publishing a debate). Ask before adding one, and don't duplicate coverage from lower levels.
 - Assert on observable behavior, not implementation details.
 - Do not rely on specific seed data unless the test is explicitly about seeds.
 - Extract DB helper queries into test helpers — don't inline them in specs.
